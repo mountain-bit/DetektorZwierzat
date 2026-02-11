@@ -1,0 +1,40 @@
+﻿<Window x:Class="DetektorZwierzat.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:local="clr-namespace:DetektorZwierzat.Views"
+        xmlns:vm="clr-namespace:DetektorZwierzat.ViewModels"
+        mc:Ignorable="d"
+        Title="Detektor Zwierząt - Lista Filmów" Height="600" Width="1000">
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Header with refresh button -->
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,10">
+            <TextBlock Text="Folder z filmami:" VerticalAlignment="Center" Margin="0,0,10,0"/>
+            <TextBox Text="{Binding VideoFolderPath}" Width="300" VerticalAlignment="Center" Margin="0,0,10,0"/>
+            <Button Content="Odśwież listę" Command="{Binding LoadVideosCommand}" Padding="10,5"/>
+        </StackPanel>
+
+        <!-- Video list -->
+        <DataGrid Grid.Row="1" 
+                  ItemsSource="{Binding Videos}"
+                  AutoGenerateColumns="False"
+                  IsReadOnly="True"
+                  SelectionMode="Single"
+                  CanUserAddRows="False"
+                  CanUserDeleteRows="False"
+                  GridLinesVisibility="Horizontal"
+                  HeadersVisibility="Column">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Nazwa pliku" Binding="{Binding FileName}" Width="*" MinWidth="200"/>
+                <DataGridTextColumn Header="Data i czas" Binding="{Binding DateTime, StringFormat='yyyy-MM-dd HH:mm:ss'}" Width="180"/>
+                <DataGridTextColumn Header="Dodatkowe informacje" Binding="{Binding AdditionalInfo}" Width="*" MinWidth="200"/>
+            </DataGrid.Columns>
+        </DataGrid>
+    </Grid>
+</Window>
