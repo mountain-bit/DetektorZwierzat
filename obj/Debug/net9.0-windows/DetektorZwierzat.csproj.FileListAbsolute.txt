@@ -19,3 +19,7 @@ C:\Projekty\Ptaki\DetektorZwierzat\obj\Debug\net9.0-windows\refint\DetektorZwier
 C:\Projekty\Ptaki\DetektorZwierzat\obj\Debug\net9.0-windows\DetektorZwierzat.pdb
 C:\Projekty\Ptaki\DetektorZwierzat\obj\Debug\net9.0-windows\DetektorZwierzat.genruntimeconfig.cache
 C:\Projekty\Ptaki\DetektorZwierzat\obj\Debug\net9.0-windows\ref\DetektorZwierzat.dll
+C:\Projekty\Ptaki\DetektorZwierzat\obj\Debug\net9.0-windows\Themes\Dark.baml
+C:\Projekty\Ptaki\DetektorZwierzat\obj\Debug\net9.0-windows\Themes\Light.baml
+C:\Projekty\Ptaki\DetektorZwierzat\obj\Debug\net9.0-windows\GeneratedInternalTypeHelper.g.cs
+C:\Projekty\Ptaki\DetektorZwierzat\obj\Debug\net9.0-windows\App.baml

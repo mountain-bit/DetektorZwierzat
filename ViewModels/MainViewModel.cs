@@ -16,6 +16,15 @@ namespace DetektorZwierzat.ViewModels
 
     public RelayCommand LoadVideosCommand { get; }
     public RelayCommand PlayVideoCommand { get; }
+    public RelayCommand ToggleDarkModeCommand { get; }
+    public RelayCommand SelectFolderCommand { get; }
+
+    private bool _isDarkMode = true;
+    public bool IsDarkMode
+    {
+        get => _isDarkMode;
+        set => SetProperty(ref _isDarkMode, value);
+    }
 
     public string VideoFolderPath
     {
@@ -46,6 +55,8 @@ namespace DetektorZwierzat.ViewModels
         _videoService = new VideoService();
         LoadVideosCommand = new RelayCommand(OnLoadVideos);
         PlayVideoCommand = new RelayCommand(OnPlayVideo, CanPlayVideo);
+        ToggleDarkModeCommand = new RelayCommand(OnToggleDarkMode);
+        SelectFolderCommand = new RelayCommand(OnSelectFolder);
         
         // Load videos on startup
         LoadVideos();
@@ -77,6 +88,32 @@ namespace DetektorZwierzat.ViewModels
         catch (System.Exception)
         {
             // Handle error - could show message to user
+        }
+    }
+
+    private void OnToggleDarkMode(object? parameter)
+    {
+        IsDarkMode = !IsDarkMode;
+        var theme = IsDarkMode ? "Dark" : "Light";
+        var uri = new System.Uri($"Themes/{theme}.xaml", System.UriKind.Relative);
+        
+        var appResources = System.Windows.Application.Current.Resources;
+        appResources.MergedDictionaries.Clear();
+        appResources.MergedDictionaries.Add(new System.Windows.ResourceDictionary { Source = uri });
+    }
+
+    private void OnSelectFolder(object? parameter)
+    {
+        var dialog = new Microsoft.Win32.OpenFolderDialog
+        {
+            InitialDirectory = VideoFolderPath,
+            Title = "Wybierz folder z filmami"
+        };
+
+        if (dialog.ShowDialog() == true)
+        {
+            VideoFolderPath = dialog.FolderName;
+            LoadVideos();
         }
     }
 

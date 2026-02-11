@@ -20,21 +20,21 @@ namespace DetektorZwierzat.Views
         public MainWindow()
         {
             InitializeComponent();
-            VideoPlayer.Volume = 1.0;
+            VideoPlayer.Volume = 0.5;
         }
 
         private bool _isPlaying = false;
 
         private void DataGrid_MouseDoubleClick(object sender, MouseButtonEventArgs e)
         {
-            _isPlaying = false; // Reset state for new video
-            TogglePlayButton_Click(sender, e);
+            // Do nothing on double click or just selection logic
+            // The selection already updates the Source via binding
         }
 
         private void VideoPlayer_MediaOpened(object sender, RoutedEventArgs e)
         {
-            VideoPlayer.Play();
-            _isPlaying = true;
+            VideoPlayer.Pause();
+            _isPlaying = false;
         }
 
         private void VideoPlayer_MediaEnded(object sender, RoutedEventArgs e)

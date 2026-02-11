@@ -5,8 +5,14 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:DetektorZwierzat.Views"
         xmlns:vm="clr-namespace:DetektorZwierzat.ViewModels"
+        xmlns:core="clr-namespace:DetektorZwierzat.Core"
         mc:Ignorable="d"
-        Title="Detektor Zwierząt - Odtwarzacz Filmów" Height="700" Width="1400">
+        Title="Detektor Zwierząt - Odtwarzacz Filmów" Height="700" Width="1400"
+        Background="{DynamicResource WindowBackgroundBrush}"
+        Foreground="{DynamicResource MainTextBrush}">
+    <Window.Resources>
+        <core:DarkModeToTextConverter x:Key="DarkModeToTextConverter"/>
+    </Window.Resources>
     <Grid Margin="10">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -14,11 +20,21 @@
         </Grid.RowDefinitions>
 
         <!-- Header with folder selection -->
-        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,10">
-            <TextBlock Text="Folder z filmami:" VerticalAlignment="Center" Margin="0,0,10,0"/>
-            <TextBox Text="{Binding VideoFolderPath}" Width="300" VerticalAlignment="Center" Margin="0,0,10,0"/>
-            <Button Content="Odśwież listę" Command="{Binding LoadVideosCommand}" Padding="10,5"/>
-        </StackPanel>
+        <Grid Grid.Row="0" Margin="0,0,0,10">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="Folder z filmami:" VerticalAlignment="Center" Margin="0,0,10,0" Foreground="{DynamicResource MainTextBrush}"/>
+                <TextBox Text="{Binding VideoFolderPath}" Width="350" VerticalAlignment="Center" Margin="0,0,10,0" IsReadOnly="True" Cursor="Arrow"/>
+                <Button Content="📁 Przeglądaj..." Command="{Binding SelectFolderCommand}" Padding="10,5" Margin="0,0,10,0"/>
+                <Button Content="🔄 Odśwież" Command="{Binding LoadVideosCommand}" Padding="10,5"/>
+            </StackPanel>
+            
+            <Button Content="{Binding IsDarkMode, Converter={StaticResource DarkModeToTextConverter}}" 
+                    Command="{Binding ToggleDarkModeCommand}" 
+                    Padding="15,5" 
+                    HorizontalAlignment="Right"
+                    Background="{DynamicResource AccentBrush}" 
+                    Foreground="{DynamicResource AccentForegroundBrush}"/>
+        </Grid>
 
         <!-- Split view: Video list + Video player -->
         <Grid Grid.Row="1">
@@ -42,17 +58,20 @@
                       HeadersVisibility="Column"
                       RowHeight="50"
                       FontSize="14"
-                      AlternatingRowBackground="#F5F5F5"
-                      RowBackground="White"
+                      AlternatingRowBackground="{DynamicResource AlternatingRowBackgroundBrush}"
+                      RowBackground="{DynamicResource RowBackgroundBrush}"
+                      Background="{DynamicResource GridBackgroundBrush}"
+                      Foreground="{DynamicResource MainTextBrush}"
+                      BorderBrush="{DynamicResource BorderBrush}"
                       MouseDoubleClick="DataGrid_MouseDoubleClick">
                 <DataGrid.Resources>
                     <Style TargetType="DataGridColumnHeader">
-                        <Setter Property="Background" Value="#2196F3"/>
-                        <Setter Property="Foreground" Value="White"/>
+                        <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+                        <Setter Property="Foreground" Value="{DynamicResource AccentForegroundBrush}"/>
                         <Setter Property="FontWeight" Value="Bold"/>
                         <Setter Property="FontSize" Value="15"/>
                         <Setter Property="Padding" Value="10,8"/>
-                        <Setter Property="BorderBrush" Value="#1976D2"/>
+                        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>
                         <Setter Property="BorderThickness" Value="0,0,1,0"/>
                     </Style>
                     <Style TargetType="DataGridCell">
@@ -60,8 +79,8 @@
                         <Setter Property="BorderThickness" Value="0"/>
                         <Style.Triggers>
                             <Trigger Property="IsSelected" Value="True">
-                                <Setter Property="Background" Value="#E3F2FD"/>
-                                <Setter Property="Foreground" Value="#1565C0"/>
+                                <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource AccentForegroundBrush}"/>
                             </Trigger>
                         </Style.Triggers>
                     </Style>
@@ -84,7 +103,7 @@
             </DataGrid>
 
             <!-- Splitter -->
-            <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch" Background="LightGray"/>
+            <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch" Background="{DynamicResource BorderBrush}"/>
 
             <!-- Right: Video player -->
             <Grid Grid.Column="2">
@@ -94,7 +113,7 @@
                 </Grid.RowDefinitions>
 
                 <!-- Video display -->
-                <Border Grid.Row="0" Background="Black" BorderBrush="Gray" BorderThickness="1">
+                <Border Grid.Row="0" Background="Black" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
                     <MediaElement x:Name="VideoPlayer"
                                   Source="{Binding CurrentVideoSource}"
                                   LoadedBehavior="Manual"
@@ -127,11 +146,11 @@
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
 
-                        <TextBlock Grid.Column="0" Text="🔊 Głośność:" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                        <Slider Grid.Column="1" x:Name="VolumeSlider" Minimum="0" Maximum="1" Value="1.0" 
+                        <TextBlock Grid.Column="0" Text="🔊 Głośność:" VerticalAlignment="Center" Margin="0,0,10,0" Foreground="{DynamicResource MainTextBrush}"/>
+                        <Slider Grid.Column="1" x:Name="VolumeSlider" Minimum="0" Maximum="1" Value="0.5" 
                                 VerticalAlignment="Center" ValueChanged="VolumeSlider_ValueChanged"/>
                         <TextBlock Grid.Column="2" Text="{Binding SelectedVideo.FileName}" 
-                                   VerticalAlignment="Center" Margin="20,0,0,0" FontWeight="Bold"/>
+                                   VerticalAlignment="Center" Margin="20,0,0,0" FontWeight="Bold" Foreground="{DynamicResource MainTextBrush}"/>
                     </Grid>
                 </Grid>
             </Grid>

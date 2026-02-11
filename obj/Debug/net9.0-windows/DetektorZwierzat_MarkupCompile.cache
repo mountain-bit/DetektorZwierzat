@@ -10,11 +10,11 @@ none
 false
 TRACE;DEBUG;NET;NET9_0;NETCOREAPP
 C:\Projekty\Ptaki\DetektorZwierzat\App.xaml
-1-1644662438
+3-337689886
 
-9-1617725283
+10-40634721
 201668129756
-Views\MainWindow.xaml;
+Themes\Dark.xaml;Themes\Light.xaml;Views\MainWindow.xaml;
 
 False
 
