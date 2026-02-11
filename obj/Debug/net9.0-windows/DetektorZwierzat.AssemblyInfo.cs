@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("DetektorZwierzat")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+41ab355ce8e05b072f4b677a7199747f42a1e69a")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+1bb3d757612c89bd3bc81e94fd4d6c39027fff54")]
 [assembly: System.Reflection.AssemblyProductAttribute("DetektorZwierzat")]
 [assembly: System.Reflection.AssemblyTitleAttribute("DetektorZwierzat")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

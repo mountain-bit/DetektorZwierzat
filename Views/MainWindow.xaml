@@ -6,35 +6,135 @@
         xmlns:local="clr-namespace:DetektorZwierzat.Views"
         xmlns:vm="clr-namespace:DetektorZwierzat.ViewModels"
         mc:Ignorable="d"
-        Title="Detektor Zwierząt - Lista Filmów" Height="600" Width="1000">
+        Title="Detektor Zwierząt - Odtwarzacz Filmów" Height="700" Width="1400">
     <Grid Margin="10">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <!-- Header with refresh button -->
+        <!-- Header with folder selection -->
         <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,10">
             <TextBlock Text="Folder z filmami:" VerticalAlignment="Center" Margin="0,0,10,0"/>
             <TextBox Text="{Binding VideoFolderPath}" Width="300" VerticalAlignment="Center" Margin="0,0,10,0"/>
             <Button Content="Odśwież listę" Command="{Binding LoadVideosCommand}" Padding="10,5"/>
         </StackPanel>
 
-        <!-- Video list -->
-        <DataGrid Grid.Row="1" 
-                  ItemsSource="{Binding Videos}"
-                  AutoGenerateColumns="False"
-                  IsReadOnly="True"
-                  SelectionMode="Single"
-                  CanUserAddRows="False"
-                  CanUserDeleteRows="False"
-                  GridLinesVisibility="Horizontal"
-                  HeadersVisibility="Column">
-            <DataGrid.Columns>
-                <DataGridTextColumn Header="Nazwa pliku" Binding="{Binding FileName}" Width="*" MinWidth="200"/>
-                <DataGridTextColumn Header="Data i czas" Binding="{Binding DateTime, StringFormat='yyyy-MM-dd HH:mm:ss'}" Width="180"/>
-                <DataGridTextColumn Header="Dodatkowe informacje" Binding="{Binding AdditionalInfo}" Width="*" MinWidth="200"/>
-            </DataGrid.Columns>
-        </DataGrid>
+        <!-- Split view: Video list + Video player -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="500" MinWidth="300"/>
+                <ColumnDefinition Width="5"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+
+            <!-- Left: Video list -->
+            <DataGrid Grid.Column="0"
+                      ItemsSource="{Binding Videos}"
+                      SelectedItem="{Binding SelectedVideo, Mode=TwoWay}"
+                      AutoGenerateColumns="False"
+                      IsReadOnly="True"
+                      SelectionMode="Single"
+                      CanUserAddRows="False"
+                      CanUserDeleteRows="False"
+                      GridLinesVisibility="Horizontal"
+                      HeadersVisibility="Column"
+                      RowHeight="50"
+                      FontSize="14"
+                      AlternatingRowBackground="#F5F5F5"
+                      RowBackground="White"
+                      MouseDoubleClick="DataGrid_MouseDoubleClick">
+                <DataGrid.Resources>
+                    <Style TargetType="DataGridColumnHeader">
+                        <Setter Property="Background" Value="#2196F3"/>
+                        <Setter Property="Foreground" Value="White"/>
+                        <Setter Property="FontWeight" Value="Bold"/>
+                        <Setter Property="FontSize" Value="15"/>
+                        <Setter Property="Padding" Value="10,8"/>
+                        <Setter Property="BorderBrush" Value="#1976D2"/>
+                        <Setter Property="BorderThickness" Value="0,0,1,0"/>
+                    </Style>
+                    <Style TargetType="DataGridCell">
+                        <Setter Property="Padding" Value="10,0"/>
+                        <Setter Property="BorderThickness" Value="0"/>
+                        <Style.Triggers>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter Property="Background" Value="#E3F2FD"/>
+                                <Setter Property="Foreground" Value="#1565C0"/>
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                    <Style TargetType="DataGridRow">
+                        <Setter Property="Cursor" Value="Hand"/>
+                        <Style.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="#E8F5E9"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter Property="Background" Value="#BBDEFB"/>
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </DataGrid.Resources>
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="📁 Nazwa pliku" Binding="{Binding FileName}" Width="*" MinWidth="200"/>
+                    <DataGridTextColumn Header="🕐 Data i czas" Binding="{Binding DateTime, StringFormat='yyyy-MM-dd HH:mm:ss'}" Width="180"/>
+                </DataGrid.Columns>
+            </DataGrid>
+
+            <!-- Splitter -->
+            <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch" Background="LightGray"/>
+
+            <!-- Right: Video player -->
+            <Grid Grid.Column="2">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <!-- Video display -->
+                <Border Grid.Row="0" Background="Black" BorderBrush="Gray" BorderThickness="1">
+                    <MediaElement x:Name="VideoPlayer"
+                                  Source="{Binding CurrentVideoSource}"
+                                  LoadedBehavior="Manual"
+                                  UnloadedBehavior="Manual"
+                                  IsMuted="False"
+                                  ScrubbingEnabled="True"
+                                  Stretch="Uniform"
+                                  MediaOpened="VideoPlayer_MediaOpened"
+                                  MediaEnded="VideoPlayer_MediaEnded"/>
+                </Border>
+
+                <!-- Playback controls -->
+                <Grid Grid.Row="1" Margin="0,10,0,0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Control buttons -->
+                    <StackPanel Grid.Row="0" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,10">
+                        <Button x:Name="TogglePlayButton" Content="▶ Odtwórz / ⏸ Pauza" Click="TogglePlayButton_Click" Padding="15,8" Margin="0,0,10,0" MinWidth="180"/>
+                        <Button x:Name="ResetButton" Content="🔄 Resetuj" Click="ResetButton_Click" Padding="15,8" MinWidth="120"/>
+                    </StackPanel>
+
+                    <!-- Volume and info -->
+                    <Grid Grid.Row="1">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="150"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <TextBlock Grid.Column="0" Text="🔊 Głośność:" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                        <Slider Grid.Column="1" x:Name="VolumeSlider" Minimum="0" Maximum="1" Value="1.0" 
+                                VerticalAlignment="Center" ValueChanged="VolumeSlider_ValueChanged"/>
+                        <TextBlock Grid.Column="2" Text="{Binding SelectedVideo.FileName}" 
+                                   VerticalAlignment="Center" Margin="20,0,0,0" FontWeight="Bold"/>
+                    </Grid>
+                </Grid>
+            </Grid>
+        </Grid>
     </Grid>
 </Window>
