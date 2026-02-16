@@ -30,6 +30,7 @@
 *.exe
 *.out
 *.pt
+*.yaml
 *.app
 
 
