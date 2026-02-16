@@ -1,12 +1,13 @@
 import os
 import tkinter as tk
-from tkinter import filedialog, messagebox
+from tkinter import filedialog, messagebox, ttk
 from PIL import Image, ImageTk
 from pyvidplayer2 import Video
 import threading
 import time
 from static_ffmpeg import add_paths
 import button_handlers
+from training_tab import TrainingTab
 
 # Fix for missing FFmpeg/FFprobe on Windows
 add_paths()
@@ -17,6 +18,13 @@ class VideoPlayerApp:
         self.root.title("Detektor Wideo - Odtwarzacz z Dźwiękiem")
         self.root.geometry("1100x750")
         self.root.configure(bg="#1a1a1a")
+
+        # Style for Tabs
+        style = ttk.Style()
+        style.theme_use('clam')
+        style.configure("TNotebook", background="#1a1a1a", borderwidth=0)
+        style.configure("TNotebook.Tab", background="#2c3e50", foreground="white", padding=[10, 5], font=("Inter", 10, "bold"))
+        style.map("TNotebook.Tab", background=[("selected", "#3498db")])
 
         # Variables
         self.current_directory = ""
@@ -31,8 +39,21 @@ class VideoPlayerApp:
         self.update_loop()
 
     def setup_ui(self):
-        # PanedWindow for side-by-side layout
-        self.paned = tk.PanedWindow(self.root, orient=tk.HORIZONTAL, bg="#2c3e50", sashwidth=4, borderwidth=0)
+        # Create Notebook (Tabs)
+        self.notebook = ttk.Notebook(self.root)
+        self.notebook.pack(fill="both", expand=True)
+
+        # TAB 1: Video Player
+        self.tab_video = tk.Frame(self.notebook, bg="#1a1a1a")
+        self.notebook.add(self.tab_video, text="🎥 Odtwarzanie filmów")
+
+        # TAB 2: Model Training
+        self.tab_train = tk.Frame(self.notebook, bg="#1a1a1a")
+        self.notebook.add(self.tab_train, text="🧠 Trenowanie modelu")
+
+        # --- SETUP TAB 1 (Video Player - Original UI) ---
+        # PanedWindow for side-by-side layout (inside tab_video instead of root)
+        self.paned = tk.PanedWindow(self.tab_video, orient=tk.HORIZONTAL, bg="#2c3e50", sashwidth=4, borderwidth=0)
         self.paned.pack(fill="both", expand=True)
 
         # LEFT PANEL: File List
@@ -105,6 +126,9 @@ class VideoPlayerApp:
             width=10, relief="flat", cursor="hand2"
         )
         self.btn_info.pack(side="left", padx=5)
+
+        # --- SETUP TAB 2 (Model Training) ---
+        self.training_module = TrainingTab(self.tab_train, self)
 
     def browse_directory(self):
         directory = filedialog.askdirectory()
