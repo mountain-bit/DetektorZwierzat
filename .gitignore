@@ -29,4 +29,9 @@
 # Executables
 *.exe
 *.out
+*.pt
 *.app
+
+
+*.avi
+*.mp4
