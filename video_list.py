@@ -6,6 +6,7 @@ from pyvidplayer2 import Video
 import threading
 import time
 from static_ffmpeg import add_paths
+import button_handlers
 
 # Fix for missing FFmpeg/FFprobe on Windows
 add_paths()
@@ -97,6 +98,13 @@ class VideoPlayerApp:
             width=10, relief="flat", cursor="hand2"
         )
         self.btn_stop.pack(side="left", padx=5)
+
+        self.btn_info = tk.Button(
+            self.controls_frame, text="ℹ Info", command=lambda: button_handlers.handle_info_button(self),
+            font=("Inter", 11), bg="#34495e", fg="white",
+            width=10, relief="flat", cursor="hand2"
+        )
+        self.btn_info.pack(side="left", padx=5)
 
     def browse_directory(self):
         directory = filedialog.askdirectory()
