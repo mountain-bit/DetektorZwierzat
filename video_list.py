@@ -8,6 +8,8 @@ import time
 from static_ffmpeg import add_paths
 import button_handlers
 from datetime import datetime
+from batch_tab import BatchTab
+from analysis_tab import JSONAnalysisTab
 
 # Fix for missing FFmpeg/FFprobe on Windows
 add_paths()
@@ -46,6 +48,14 @@ class VideoPlayerApp:
         # TAB 1: Video Player
         self.tab_video = tk.Frame(self.notebook, bg="#1a1a1a")
         self.notebook.add(self.tab_video, text="🎥 Odtwarzanie filmów")
+
+        # TAB 2: Batch Processing
+        self.tab_batch = tk.Frame(self.notebook, bg="#1a1a1a")
+        self.notebook.add(self.tab_batch, text="📦 Przetwarzanie wsadowe")
+
+        # TAB 3: JSON Analysis
+        self.tab_analysis = tk.Frame(self.notebook, bg="#1a1a1a")
+        self.notebook.add(self.tab_analysis, text="📊 Analiza wyników")
 
         # --- SETUP TAB 1 (Video Player - Original UI) ---
         # PanedWindow for side-by-side layout (inside tab_video instead of root)
@@ -141,6 +151,12 @@ class VideoPlayerApp:
             self.model_selector.set("yolo26n.yaml")
         elif self.model_files:
             self.model_selector.set(self.model_files[0])
+
+        # --- SETUP TAB 2 (Batch Processing) ---
+        self.batch_module = BatchTab(self.tab_batch, self)
+
+        # --- SETUP TAB 3 (JSON Analysis) ---
+        self.analysis_module = JSONAnalysisTab(self.tab_analysis, self)
 
     def get_available_models(self):
         """Returns a list of .pt and .yaml files in the current directory."""

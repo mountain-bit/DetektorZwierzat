@@ -36,3 +36,5 @@
 
 *.avi
 *.mp4
+*.json
+__pycache__/
