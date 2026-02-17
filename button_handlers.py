@@ -3,8 +3,7 @@ import os
 from tkinter import messagebox
 from ultralytics import YOLO
 
-# Load model once. Reverted to yolov8n.pt for stability.
-model = YOLO("yolo26n.yaml")  # nie zmieniać
+# Load model dynamically in the handler.
 
 def handle_info_button(app):
     """
@@ -15,12 +14,20 @@ def handle_info_button(app):
         messagebox.showwarning("Uwaga", "Najpierw wybierz i wczytaj plik wideo!")
         return
 
+    selected_model_name = app.model_selector.get()
+    if not selected_model_name:
+        messagebox.showwarning("Uwaga", "Wybierz model z listy!")
+        return
+
     # Disable button and show status
     app.btn_info.config(state="disabled", text="⌛ Analiza...")
-    app.status_label.config(text="Uruchamianie analizy YOLO (z zapisem wideo)...")
+    app.status_label.config(text=f"Uruchamianie analizy YOLO ({selected_model_name})...")
 
     def run_prediction():
         try:
+            # Load model dynamically inside the thread
+            model = YOLO(selected_model_name)
+            
             # Run prediction on the video file and SAVE the results
             # project/name helps organize output
             results = model.predict(

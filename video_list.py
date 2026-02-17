@@ -7,7 +7,7 @@ import threading
 import time
 from static_ffmpeg import add_paths
 import button_handlers
-from training_tab import TrainingTab
+from datetime import datetime
 
 # Fix for missing FFmpeg/FFprobe on Windows
 add_paths()
@@ -46,10 +46,6 @@ class VideoPlayerApp:
         # TAB 1: Video Player
         self.tab_video = tk.Frame(self.notebook, bg="#1a1a1a")
         self.notebook.add(self.tab_video, text="🎥 Odtwarzanie filmów")
-
-        # TAB 2: Model Training
-        self.tab_train = tk.Frame(self.notebook, bg="#1a1a1a")
-        self.notebook.add(self.tab_train, text="🧠 Trenowanie modelu")
 
         # --- SETUP TAB 1 (Video Player - Original UI) ---
         # PanedWindow for side-by-side layout (inside tab_video instead of root)
@@ -101,6 +97,12 @@ class VideoPlayerApp:
             bg="#1a1a1a", fg="#bdc3c7"
         )
         self.status_label.pack(pady=5)
+        
+        self.metadata_label = tk.Label(
+            self.right_panel, text="", font=("Inter", 9),
+            bg="#1a1a1a", fg="#7f8c8d"
+        )
+        self.metadata_label.pack(pady=0)
 
         # Controls Frame
         self.controls_frame = tk.Frame(self.right_panel, bg="#1a1a1a")
@@ -111,7 +113,7 @@ class VideoPlayerApp:
             font=("Inter", 11), bg="#27ae60", fg="white",
             width=10, relief="flat", cursor="hand2"
         )
-        self.btn_play_pause.pack(side="left", padx=(300, 5))
+        self.btn_play_pause.pack(side="left", padx=(150, 5)) # Adjusted padding to make room
 
         self.btn_stop = tk.Button(
             self.controls_frame, text="⏹ Stop", command=self.stop_video,
@@ -127,8 +129,25 @@ class VideoPlayerApp:
         )
         self.btn_info.pack(side="left", padx=5)
 
-        # --- SETUP TAB 2 (Model Training) ---
-        self.training_module = TrainingTab(self.tab_train, self)
+        # Model selection dropdown
+        self.model_label = tk.Label(self.controls_frame, text="Model:", bg="#1a1a1a", fg="white", font=("Inter", 10))
+        self.model_label.pack(side="left", padx=(20, 5))
+
+        self.model_files = self.get_available_models()
+        self.model_selector = ttk.Combobox(self.controls_frame, values=self.model_files, state="readonly", width=15)
+        self.model_selector.pack(side="left", padx=5)
+        
+        if "yolo26n.yaml" in self.model_files:
+            self.model_selector.set("yolo26n.yaml")
+        elif self.model_files:
+            self.model_selector.set(self.model_files[0])
+
+    def get_available_models(self):
+        """Returns a list of .pt and .yaml files in the current directory."""
+        files = os.listdir(".")
+        models = [f for f in files if f.endswith(('.pt', '.yaml'))]
+        return sorted(models)
+
 
     def browse_directory(self):
         directory = filedialog.askdirectory()
@@ -169,6 +188,12 @@ class VideoPlayerApp:
             self.video.pause() 
             
             self.status_label.config(text=f"Wczytano: {os.path.basename(path)}")
+            
+            # Get and display modification time
+            mtime = os.path.getmtime(path)
+            dt_m = datetime.fromtimestamp(mtime)
+            formatted_date = dt_m.strftime("%Y-%m-%d %H:%M:%S")
+            self.metadata_label.config(text=f"Zmodyfikowano: {formatted_date}")
             self.btn_play_pause.config(text="▶ Play")
             
             # Ensure the first frame is loaded and displayed
