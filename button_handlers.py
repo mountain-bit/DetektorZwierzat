@@ -37,7 +37,8 @@ def handle_info_button(app):
                 save=True,
                 project="detect",
                 name="analiza",
-                exist_ok=True # Overwrites current 'analiza' folder each time
+                exist_ok=True, # Overwrites current 'analiza' folder each time
+                device=0
             )
             
             detected_objects = set()

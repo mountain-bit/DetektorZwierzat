@@ -248,7 +248,7 @@ class BatchTab:
                 self.app.root.after(0, lambda f=filename: self.status_label.config(text=f"Analizowanie ({i+1}/{total_files}): {f}"))
                 
                 # Inference
-                results = model.predict(source=file_path, conf=0.5, verbose=False, stream=True)
+                results = model.predict(source=file_path, conf=0.5, verbose=False, stream=True, device=0)
                 
                 stats = {}
                 # results is a generator because of stream=True
