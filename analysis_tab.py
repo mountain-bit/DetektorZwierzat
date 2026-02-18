@@ -176,22 +176,29 @@ class JSONAnalysisTab:
         self.lbl_title = tk.Label(self.daily_frame, text="Analiza dzienna", font=("Inter", 14, "bold"), bg="#1a1a1a", fg="white")
         self.lbl_title.pack(anchor="w", pady=(0, 10))
 
-        # Date selector
-        self.date_frame = tk.Frame(self.daily_frame, bg="#1a1a1a")
-        self.date_frame.pack(fill="x", pady=5)
+        # Date and Model selectors
+        self.selectors_frame = tk.Frame(self.daily_frame, bg="#1a1a1a")
+        self.selectors_frame.pack(fill="x", pady=5)
 
-        tk.Label(self.date_frame, text="Wybierz datę:", bg="#1a1a1a", fg="white").pack(side="left", padx=(0, 10))
-        
-        # Get unique dates from results
+        # Date Selector
+        tk.Label(self.selectors_frame, text="Data:", bg="#1a1a1a", fg="white").pack(side="left", padx=(0, 5))
         dates = self.get_available_dates()
-        self.combo_date = ttk.Combobox(self.date_frame, values=dates, state="readonly")
-        self.combo_date.pack(side="left")
+        self.combo_date = ttk.Combobox(self.selectors_frame, values=dates, state="readonly", width=12)
+        self.combo_date.pack(side="left", padx=(0, 15))
         if dates:
             self.combo_date.set(dates[0])
             self.combo_date.bind("<<ComboboxSelected>>", lambda e: self.show_daily_chart())
 
+        # Model Selector
+        tk.Label(self.selectors_frame, text="Model:", bg="#1a1a1a", fg="white").pack(side="left", padx=(0, 5))
+        available_models = ["(Wszystkie)"] + self.get_available_models_in_results()
+        self.combo_model_filter = ttk.Combobox(self.selectors_frame, values=available_models, state="readonly", width=20)
+        self.combo_model_filter.pack(side="left", padx=(0, 10))
+        self.combo_model_filter.set("(Wszystkie)")
+        self.combo_model_filter.bind("<<ComboboxSelected>>", lambda e: self.show_daily_chart())
+
         self.btn_show = tk.Button(
-            self.date_frame, text="Pokaż wykres", command=self.show_daily_chart,
+            self.selectors_frame, text="🔄 Odśwież", command=self.show_daily_chart,
             font=("Inter", 10), bg="#27ae60", fg="white", relief="flat", padx=10
         )
         self.btn_show.pack(side="left", padx=10)
@@ -202,6 +209,22 @@ class JSONAnalysisTab:
         
         if dates:
             self.show_daily_chart()
+
+    def get_available_models_in_results(self):
+        models = set()
+        if not os.path.exists(self.results_dir):
+            return []
+        for file in os.listdir(self.results_dir):
+            if file.endswith(".json"):
+                try:
+                    with open(os.path.join(self.results_dir, file), 'r', encoding='utf-8') as f:
+                        data = json.load(f)
+                        model = data.get("model_used", "")
+                        if model:
+                            models.add(model)
+                except:
+                    continue
+        return sorted(list(models))
 
     def get_available_dates(self):
         dates = set()
@@ -226,6 +249,7 @@ class JSONAnalysisTab:
             widget.destroy()
 
         selected_date = self.combo_date.get()
+        selected_model = self.combo_model_filter.get()
         if not selected_date:
             return
 
@@ -239,9 +263,14 @@ class JSONAnalysisTab:
                     with open(os.path.join(self.results_dir, file), 'r', encoding='utf-8') as f:
                         data = json.load(f)
                         analysis_date = data.get("analysis_date", "")
+                        model_used = data.get("model_used", "")
+                        
+                        # Filter by date and model
                         if selected_date in analysis_date:
+                            if selected_model != "(Wszystkie)" and model_used != selected_model:
+                                continue
+                                
                             # Extract hour
-                            # Typical format "2026-02-17 15:43:53"
                             dt = datetime.strptime(analysis_date, "%Y-%m-%d %H:%M:%S")
                             hour = dt.hour
                             
@@ -249,7 +278,7 @@ class JSONAnalysisTab:
                                 label = det.get("object")
                                 count = det.get("occurences", 0)
                                 if label:
-                                    hourly_data[hour][label] = hourly_data[hour].get(label, 0) + count
+                                     hourly_data[hour][label] = hourly_data[hour].get(label, 0) + count
                 except:
                     continue
 

@@ -274,7 +274,7 @@ class BatchTab:
                     "video_name": filename,
                     "video_path": file_path,
                     "video_mtime": video_mtime,
-                    "analysis_date": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                    "analysis_date": datetime.fromtimestamp(video_mtime).strftime("%Y-%m-%d %H:%M:%S"),
                     "model_used": model_name,
                     "detections": []
                 }
