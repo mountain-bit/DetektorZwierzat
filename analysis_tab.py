@@ -1,22 +1,97 @@
 import tkinter as tk
-from tkinter import ttk, messagebox
+from tkinter import ttk, messagebox, filedialog
 import json
 import os
+from datetime import datetime
+import matplotlib.pyplot as plt
+from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 
 class JSONAnalysisTab:
     def __init__(self, parent, app):
         self.parent = parent
         self.app = app
         self.results_dir = "batch_results"
+        self.current_view = None
         self.setup_ui()
-        self.refresh_file_list()
+        self.switch_to_json_view() # Default view
 
     def setup_ui(self):
+        # 0. MAIN CONTAINER for Sidebar + Content
+        self.main_container = tk.Frame(self.parent, bg="#1a1a1a")
+        self.main_container.pack(fill="both", expand=True)
+
+        # 1. NAVIGATION SIDEBAR (Left)
+        self.nav_frame = tk.Frame(self.main_container, bg="#1e272e", width=150)
+        self.nav_frame.pack(side="left", fill="y")
+        self.nav_frame.pack_propagate(False)
+
+        self.lbl_nav = tk.Label(self.nav_frame, text="ANALIZA", font=("Inter", 12, "bold"), bg="#1e272e", fg="#3498db")
+        self.lbl_nav.pack(pady=20)
+
+        self.btn_daily = tk.Button(
+            self.nav_frame, text="📅 Dzienna", font=("Inter", 10), 
+            bg="#2c3e50", fg="white", relief="flat", cursor="hand2",
+            padx=10, pady=8, anchor="w", command=self.switch_to_daily_view
+        )
+        self.btn_daily.pack(fill="x", padx=10, pady=5)
+
+        self.btn_monthly = tk.Button(
+            self.nav_frame, text="🗓️ Miesięczna", font=("Inter", 10), 
+            bg="#2c3e50", fg="white", relief="flat", cursor="hand2",
+            padx=10, pady=8, anchor="w", command=self.switch_to_monthly_view
+        )
+        self.btn_monthly.pack(fill="x", padx=10, pady=5)
+
+        # Standard button for JSON view (File list)
+        self.btn_files = tk.Button(
+            self.nav_frame, text="📁 Lista plików", font=("Inter", 10), 
+            bg="#2c3e50", fg="white", relief="flat", cursor="hand2",
+            padx=10, pady=8, anchor="w", command=self.switch_to_json_view
+        )
+        self.btn_files.pack(fill="x", padx=10, pady=5)
+
+        # Folder selection button in sidebar
+        tk.Label(self.nav_frame, text="FOLDER WYNIKÓW:", font=("Inter", 9), bg="#1e272e", fg="#7f8c8d").pack(pady=(20, 5))
+        
+        self.btn_change_results = tk.Button(
+            self.nav_frame, text="📁 Zmień folder", font=("Inter", 10),
+            bg="#34495e", fg="white", relief="flat", cursor="hand2",
+            padx=10, pady=5, command=self.choose_results_dir
+        )
+        self.btn_change_results.pack(fill="x", padx=10, pady=5)
+
+        # 2. CONTENT AREA (Right)
+        self.content_frame = tk.Frame(self.main_container, bg="#2c3e50")
+        self.content_frame.pack(side="left", fill="both", expand=True)
+
+    def clear_content(self):
+        for widget in self.content_frame.winfo_children():
+            widget.destroy()
+
+    def choose_results_dir(self):
+        directory = filedialog.askdirectory(initialdir=self.results_dir, title="Wybierz folder z wynikami JSON")
+        if directory:
+            self.results_dir = directory
+            # Refresh current view
+            if self.current_view == "daily":
+                self.switch_to_daily_view()
+            elif self.current_view == "json":
+                self.switch_to_json_view()
+            elif self.current_view == "monthly":
+                self.switch_to_monthly_view()
+
+    def switch_to_json_view(self):
+        self.current_view = "json"
+        self.clear_content()
+        self.btn_files.config(bg="#3498db")
+        self.btn_daily.config(bg="#2c3e50")
+        self.btn_monthly.config(bg="#2c3e50")
+
         # Main layout: PanedWindow for list and details
-        self.paned = tk.PanedWindow(self.parent, orient=tk.HORIZONTAL, bg="#2c3e50", sashwidth=4, borderwidth=0)
+        self.paned = tk.PanedWindow(self.content_frame, orient=tk.HORIZONTAL, bg="#2c3e50", sashwidth=4, borderwidth=0)
         self.paned.pack(fill="both", expand=True)
 
-        # LEFT SIDE: File List
+        # LEFT PANEL (within paned window): File List
         self.left_panel = tk.Frame(self.paned, bg="#2c3e50", width=250)
         self.paned.add(self.left_panel)
 
@@ -85,8 +160,154 @@ class JSONAnalysisTab:
 
         self.tree.pack(side="left", fill="both", expand=True)
         self.tree_scroll.pack(side="right", fill="y")
+        
+        self.refresh_file_list()
+
+    def switch_to_daily_view(self):
+        self.current_view = "daily"
+        self.clear_content()
+        self.btn_files.config(bg="#2c3e50")
+        self.btn_daily.config(bg="#3498db")
+        self.btn_monthly.config(bg="#2c3e50")
+
+        self.daily_frame = tk.Frame(self.content_frame, bg="#1a1a1a", padx=20, pady=20)
+        self.daily_frame.pack(fill="both", expand=True)
+
+        self.lbl_title = tk.Label(self.daily_frame, text="Analiza dzienna", font=("Inter", 14, "bold"), bg="#1a1a1a", fg="white")
+        self.lbl_title.pack(anchor="w", pady=(0, 10))
+
+        # Date selector
+        self.date_frame = tk.Frame(self.daily_frame, bg="#1a1a1a")
+        self.date_frame.pack(fill="x", pady=5)
+
+        tk.Label(self.date_frame, text="Wybierz datę:", bg="#1a1a1a", fg="white").pack(side="left", padx=(0, 10))
+        
+        # Get unique dates from results
+        dates = self.get_available_dates()
+        self.combo_date = ttk.Combobox(self.date_frame, values=dates, state="readonly")
+        self.combo_date.pack(side="left")
+        if dates:
+            self.combo_date.set(dates[0])
+            self.combo_date.bind("<<ComboboxSelected>>", lambda e: self.show_daily_chart())
+
+        self.btn_show = tk.Button(
+            self.date_frame, text="Pokaż wykres", command=self.show_daily_chart,
+            font=("Inter", 10), bg="#27ae60", fg="white", relief="flat", padx=10
+        )
+        self.btn_show.pack(side="left", padx=10)
+
+        # Chart area
+        self.chart_container = tk.Frame(self.daily_frame, bg="#1a1a1a")
+        self.chart_container.pack(fill="both", expand=True, pady=20)
+        
+        if dates:
+            self.show_daily_chart()
+
+    def get_available_dates(self):
+        dates = set()
+        if not os.path.exists(self.results_dir):
+            return []
+        for file in os.listdir(self.results_dir):
+            if file.endswith(".json"):
+                try:
+                    with open(os.path.join(self.results_dir, file), 'r', encoding='utf-8') as f:
+                        data = json.load(f)
+                        date_str = data.get("analysis_date", "")
+                        if date_str:
+                            date_only = date_str.split(" ")[0]
+                            dates.add(date_only)
+                except:
+                    continue
+        return sorted(list(dates), reverse=True)
+
+    def show_daily_chart(self):
+        # Clear chart container
+        for widget in self.chart_container.winfo_children():
+            widget.destroy()
+
+        selected_date = self.combo_date.get()
+        if not selected_date:
+            return
+
+        # Data aggregation: hourly buckets
+        # {hour: {label: count}}
+        hourly_data = {h: {} for h in range(24)}
+        
+        for file in os.listdir(self.results_dir):
+            if file.endswith(".json"):
+                try:
+                    with open(os.path.join(self.results_dir, file), 'r', encoding='utf-8') as f:
+                        data = json.load(f)
+                        analysis_date = data.get("analysis_date", "")
+                        if selected_date in analysis_date:
+                            # Extract hour
+                            # Typical format "2026-02-17 15:43:53"
+                            dt = datetime.strptime(analysis_date, "%Y-%m-%d %H:%M:%S")
+                            hour = dt.hour
+                            
+                            for det in data.get("detections", []):
+                                label = det.get("object")
+                                count = det.get("occurences", 0)
+                                if label:
+                                    hourly_data[hour][label] = hourly_data[hour].get(label, 0) + count
+                except:
+                    continue
+
+        # Prepare data for plotting
+        labels = set()
+        for h in hourly_data:
+            for l in hourly_data[h]:
+                labels.add(l)
+        
+        labels = sorted(list(labels))
+        if not labels:
+            tk.Label(self.chart_container, text="Brak danych dla wybranej daty.", bg="#1a1a1a", fg="#7f8c8d").pack()
+            return
+
+        fig, ax = plt.subplots(figsize=(10, 5), facecolor="#1a1a1a")
+        ax.set_facecolor("#1a1a1a")
+        
+        hours = range(24)
+        bottom = [0] * 24
+        
+        for label in labels:
+            vals = [hourly_data[h].get(label, 0) for h in hours]
+            ax.bar(hours, vals, bottom=bottom, label=label)
+            bottom = [b + v for b, v in zip(bottom, vals)]
+
+        ax.set_title(f"Aktywność w dniu {selected_date}", color="white", fontname="Inter", fontsize=12)
+        ax.set_xlabel("Godzina", color="white")
+        ax.set_ylabel("Ilość wykryć", color="white")
+        ax.set_xticks(hours)
+        ax.tick_params(colors="white")
+        ax.legend(facecolor="#2c3e50", edgecolor="none", labelcolor="white")
+        
+        # Remove spines
+        for spine in ax.spines.values():
+            spine.set_edgecolor("#7f8c8d")
+
+        canvas = FigureCanvasTkAgg(fig, master=self.chart_container)
+        canvas.draw()
+        canvas.get_tk_widget().pack(fill="both", expand=True)
+        
+        # Close the figure to free memory (it's already drawn on the canvas)
+        plt.close(fig)
+
+    def switch_to_monthly_view(self):
+        self.current_view = "monthly"
+        self.clear_content()
+        self.btn_files.config(bg="#2c3e50")
+        self.btn_daily.config(bg="#2c3e50")
+        self.btn_monthly.config(bg="#3498db")
+
+        tk.Label(
+            self.content_frame, text="Analiza miesięczna (Wkrótce...)", 
+            font=("Inter", 14), bg="#2c3e50", fg="#7f8c8d"
+        ).pack(expand=True)
 
     def refresh_file_list(self):
+        if not hasattr(self, 'files_listbox') or not self.files_listbox.winfo_exists():
+            return
         self.files_listbox.delete(0, tk.END)
         if not os.path.exists(self.results_dir):
             return
