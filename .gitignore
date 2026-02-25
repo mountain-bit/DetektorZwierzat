@@ -38,3 +38,4 @@
 *.mp4
 *.json
 __pycache__/
+*.csv
