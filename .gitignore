@@ -29,4 +29,18 @@
 # Executables
 *.exe
 *.out
+*.pt
+*.yaml
 *.app
+
+
+*.avi
+*.mp4
+*.json
+__pycache__/
+*.csv
+
+#images
+*.jpg
+*.png
+*.jpeg
