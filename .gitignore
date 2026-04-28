@@ -39,3 +39,8 @@
 *.json
 __pycache__/
 *.csv
+
+#images
+*.jpg
+*.png
+*.jpeg
