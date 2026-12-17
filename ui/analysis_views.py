@@ -19,6 +19,7 @@ from core import (
     load_result_json,
     parse_record_datetime,
 )
+from i18n import t
 from ui.theme import (
     CHART_PALETTE,
     COLORS,
@@ -84,11 +85,11 @@ def _render_kpi_cards(parent, kpis: dict) -> None:
     row.grid_columnconfigure((0, 1, 2, 3, 4), weight=1, uniform="kpi")
 
     specs = (
-        ("Przeanalizowane filmy", str(kpis["total_videos"]), f"{kpis['videos_with_animals']} ze zwierzętami", COLORS["accent"]),
-        ("Łączna liczba wizyt", str(kpis["total_visits"]), "unikalne przyloty", COLORS["blue"]),
-        ("Rozpoznane gatunki", str(kpis["unique_species"]), "w tym folderze", COLORS["amber"]),
-        ("Wycięte klipy", str(kpis["total_clips"]), "zapisane fragmenty", COLORS["purple"]),
-        ("Odrzucone tło", f"{kpis['background_pct']:.1f}%", "pominięty pusty czas", COLORS["danger"]),
+        (t("analysis.kpi.videos"), str(kpis["total_videos"]), t("analysis.kpi.videos_sub", count=kpis["videos_with_animals"]), COLORS["accent"]),
+        (t("analysis.kpi.visits"), str(kpis["total_visits"]), t("analysis.kpi.visits_sub"), COLORS["blue"]),
+        (t("analysis.kpi.species"), str(kpis["unique_species"]), t("analysis.kpi.species_sub"), COLORS["amber"]),
+        (t("analysis.kpi.clips"), str(kpis["total_clips"]), t("analysis.kpi.clips_sub"), COLORS["purple"]),
+        (t("analysis.kpi.bg"), f"{kpis['background_pct']:.1f}%", t("analysis.kpi.bg_sub"), COLORS["danger"]),
     )
     for col, (title, value, sub, accent) in enumerate(specs):
         card = make_card(row)
@@ -117,28 +118,32 @@ def build_ranking_view(tab, parent) -> None:
     toolbar = ctk.CTkFrame(card, fg_color="transparent")
     toolbar.pack(fill="x", padx=16, pady=(14, 6))
 
-    ctk.CTkLabel(toolbar, text="Ranking gatunków", font=font(14, "bold"), text_color=COLORS["text"]).pack(side="left")
+    ctk.CTkLabel(toolbar, text=t("analysis.ranking.title"), font=font(14, "bold"), text_color=COLORS["text"]).pack(side="left")
 
-    metric_var = tk.StringVar(value="Liczba wizyt")
-    model_var = tk.StringVar(value="(Wszystkie)")
+    all_label = t("common.all")
+    metric_keys = {
+        t("analysis.ranking.metric_visits"): "visits_count",
+        t("analysis.ranking.metric_presence"): "presence_sec",
+        t("analysis.ranking.metric_max"): "max_simultaneous",
+    }
+    metric_var = tk.StringVar(value=t("analysis.ranking.metric_visits"))
+    model_var = tk.StringVar(value=all_label)
 
     chart_box = ctk.CTkFrame(card, fg_color="transparent")
     chart_box.pack(fill="both", expand=True, padx=6, pady=(0, 6))
 
-    metric_keys = {
-        "Liczba wizyt": "visits_count",
-        "Czas obecności (s)": "presence_sec",
-        "Max jednocześnie": "max_simultaneous",
-    }
-
     def draw(_val=None):
-        filtered = filter_records(load_all_results(tab.results_dir), model_filter=model_var.get())
+        sel_model = model_var.get()
+        filtered = filter_records(
+            load_all_results(tab.results_dir),
+            model_filter=None if sel_model == all_label else sel_model,
+        )
         ranking = aggregate_species_ranking(filtered)
         if not ranking:
             _show_empty_state(
                 chart_box,
-                "Brak wyników do wyświetlenia",
-                "Przejdź do zakładki Analiza wsadowa, dodaj nagrania i uruchom analizę, aby zobaczyć statystyki gatunków.",
+                t("analysis.ranking.empty_title"),
+                t("analysis.ranking.empty_sub"),
             )
             return
 
@@ -175,9 +180,9 @@ def build_ranking_view(tab, parent) -> None:
         tab.embed_figure(chart_box, fig)
 
     _make_option_menu(toolbar, list(metric_keys.keys()), metric_var, draw, width=180).pack(side="right")
-    ctk.CTkLabel(toolbar, text="Metryka:", font=font(11), text_color=COLORS["text_muted"]).pack(side="right", padx=(12, 6))
-    _make_option_menu(toolbar, ["(Wszystkie)"] + _unique_models(records), model_var, draw, width=165).pack(side="right")
-    ctk.CTkLabel(toolbar, text="Model:", font=font(11), text_color=COLORS["text_muted"]).pack(side="right", padx=(0, 6))
+    ctk.CTkLabel(toolbar, text=t("analysis.ranking.lbl_metric"), font=font(11), text_color=COLORS["text_muted"]).pack(side="right", padx=(12, 6))
+    _make_option_menu(toolbar, [all_label] + _unique_models(records), model_var, draw, width=165).pack(side="right")
+    ctk.CTkLabel(toolbar, text=t("analysis.ranking.lbl_model"), font=font(11), text_color=COLORS["text_muted"]).pack(side="right", padx=(0, 6))
 
     draw()
 
@@ -185,17 +190,18 @@ def build_ranking_view(tab, parent) -> None:
 def build_daily_view(tab, parent) -> None:
     records = load_all_results(tab.results_dir)
     dates = _unique_dates(records)
+    all_label = t("common.all")
 
     card = make_card(parent)
     card.pack(fill="both", expand=True)
 
     toolbar = ctk.CTkFrame(card, fg_color="transparent")
     toolbar.pack(fill="x", padx=16, pady=(14, 6))
-    ctk.CTkLabel(toolbar, text="Aktywność godzinowa (0-23)", font=font(14, "bold"), text_color=COLORS["text"]).pack(side="left")
+    ctk.CTkLabel(toolbar, text=t("analysis.daily.title"), font=font(14, "bold"), text_color=COLORS["text"]).pack(side="left")
 
     date_var = tk.StringVar(value=dates[0] if dates else "-")
-    species_var = tk.StringVar(value="(Wszystkie)")
-    model_var = tk.StringVar(value="(Wszystkie)")
+    species_var = tk.StringVar(value=all_label)
+    model_var = tk.StringVar(value=all_label)
 
     chart_box = ctk.CTkFrame(card, fg_color="transparent")
     chart_box.pack(fill="both", expand=True, padx=6, pady=(0, 6))
@@ -203,14 +209,20 @@ def build_daily_view(tab, parent) -> None:
     def draw(_val=None):
         selected_date = date_var.get()
         if not dates or selected_date == "-":
-            _show_empty_state(chart_box, "Brak danych dziennych", "Po przeanalizowaniu nagrań pojawi się tu rozkład wizyt według godzin.")
+            _show_empty_state(chart_box, t("analysis.daily.empty_title"), t("analysis.daily.empty_sub"))
             return
 
-        filtered = filter_records(load_all_results(tab.results_dir), model_filter=model_var.get(), date_prefix=selected_date)
-        hourly = aggregate_hourly(filtered, species_filter=species_var.get())
+        sel_model = model_var.get()
+        sel_species = species_var.get()
+        filtered = filter_records(
+            load_all_results(tab.results_dir),
+            model_filter=None if sel_model == all_label else sel_model,
+            date_prefix=selected_date,
+        )
+        hourly = aggregate_hourly(filtered, species_filter=None if sel_species == all_label else sel_species)
         labels = sorted({sp for bucket in hourly.values() for sp in bucket})
         if not labels:
-            _show_empty_state(chart_box, "Brak wizyt dla wybranych filtrów", f"Nie odnotowano aktywności zwierząt dnia {selected_date}.")
+            _show_empty_state(chart_box, t("analysis.daily.no_visits_title"), t("analysis.daily.no_visits_sub", date=selected_date))
             return
 
         fig, ax = plt.subplots(figsize=(10, 5.2), facecolor=COLORS["card"])
@@ -223,47 +235,52 @@ def build_daily_view(tab, parent) -> None:
             ax.bar(hours, vals, bottom=bottom, label=sp, color=CHART_PALETTE[idx % len(CHART_PALETTE)], width=0.68)
             bottom += vals
 
-        ax.set_title(f"{selected_date}  |  Łącznie {int(bottom.sum())} wizyt", color=COLORS["text"], fontsize=12, fontweight="bold", pad=12)
-        ax.set_xlabel("Godzina", color=COLORS["text_muted"], labelpad=8)
-        ax.set_ylabel("Liczba wizyt", color=COLORS["text_muted"], labelpad=8)
+        ax.set_title(t("analysis.daily.chart_title", date=selected_date, total=int(bottom.sum())), color=COLORS["text"], fontsize=12, fontweight="bold", pad=12)
+        ax.set_xlabel(t("analysis.daily.xlabel"), color=COLORS["text_muted"], labelpad=8)
+        ax.set_ylabel(t("analysis.daily.ylabel"), color=COLORS["text_muted"], labelpad=8)
         ax.set_xticks(hours)
         ax.legend(facecolor=COLORS["card_alt"], edgecolor=COLORS["border"], labelcolor=COLORS["text"], fontsize=9, loc="upper right")
         fig.tight_layout()
         tab.embed_figure(chart_box, fig)
 
-    _make_option_menu(toolbar, ["(Wszystkie)"] + _unique_models(records), model_var, draw, width=145).pack(side="right")
-    ctk.CTkLabel(toolbar, text="Model:", font=font(11), text_color=COLORS["text_muted"]).pack(side="right", padx=(10, 5))
-    _make_option_menu(toolbar, ["(Wszystkie)"] + _unique_species(records), species_var, draw, width=175).pack(side="right")
-    ctk.CTkLabel(toolbar, text="Gatunek:", font=font(11), text_color=COLORS["text_muted"]).pack(side="right", padx=(10, 5))
+    _make_option_menu(toolbar, [all_label] + _unique_models(records), model_var, draw, width=145).pack(side="right")
+    ctk.CTkLabel(toolbar, text=t("analysis.ranking.lbl_model"), font=font(11), text_color=COLORS["text_muted"]).pack(side="right", padx=(10, 5))
+    _make_option_menu(toolbar, [all_label] + _unique_species(records), species_var, draw, width=175).pack(side="right")
+    ctk.CTkLabel(toolbar, text=t("analysis.daily.lbl_species"), font=font(11), text_color=COLORS["text_muted"]).pack(side="right", padx=(10, 5))
     _make_option_menu(toolbar, dates or ["-"], date_var, draw, width=125).pack(side="right")
-    ctk.CTkLabel(toolbar, text="Data:", font=font(11), text_color=COLORS["text_muted"]).pack(side="right", padx=(0, 5))
+    ctk.CTkLabel(toolbar, text=t("analysis.daily.lbl_date"), font=font(11), text_color=COLORS["text_muted"]).pack(side="right", padx=(0, 5))
 
     draw()
 
 
 def build_monthly_view(tab, parent) -> None:
     records = load_all_results(tab.results_dir)
-    months = ["(Wszystkie)"] + _unique_months(records)
+    all_label = t("common.all")
+    months = [all_label] + _unique_months(records)
 
     card = make_card(parent)
     card.pack(fill="both", expand=True)
 
     toolbar = ctk.CTkFrame(card, fg_color="transparent")
     toolbar.pack(fill="x", padx=16, pady=(14, 6))
-    ctk.CTkLabel(toolbar, text="Trend dzienny i miesięczny", font=font(14, "bold"), text_color=COLORS["text"]).pack(side="left")
+    ctk.CTkLabel(toolbar, text=t("analysis.monthly.title"), font=font(14, "bold"), text_color=COLORS["text"]).pack(side="left")
 
-    month_var = tk.StringVar(value=months[1] if len(months) > 1 else "(Wszystkie)")
-    model_var = tk.StringVar(value="(Wszystkie)")
+    month_var = tk.StringVar(value=months[1] if len(months) > 1 else all_label)
+    model_var = tk.StringVar(value=all_label)
 
     chart_box = ctk.CTkFrame(card, fg_color="transparent")
     chart_box.pack(fill="both", expand=True, padx=6, pady=(0, 6))
 
     def draw(_val=None):
-        filtered = filter_records(load_all_results(tab.results_dir), model_filter=model_var.get())
+        sel_model = model_var.get()
+        filtered = filter_records(
+            load_all_results(tab.results_dir),
+            model_filter=None if sel_model == all_label else sel_model,
+        )
         ym = month_var.get()
-        days, daily_map = aggregate_monthly(filtered, ym)
+        days, daily_map = aggregate_monthly(filtered, None if ym == all_label else ym)
         if not days:
-            _show_empty_state(chart_box, "Brak danych dla wybranego okresu", "Wybierz inny miesiąc lub przeanalizuj więcej nagrań.")
+            _show_empty_state(chart_box, t("analysis.monthly.empty_title"), t("analysis.monthly.empty_sub"))
             return
 
         sp_totals = defaultdict(int)
@@ -271,8 +288,9 @@ def build_monthly_view(tab, parent) -> None:
             for sp, cnt in daily_map[d].items():
                 sp_totals[sp] += cnt
         ranked = [s for s, _ in sorted(sp_totals.items(), key=lambda x: -x[1])]
+        other_label = t("analysis.monthly.other_species")
         top_sp, other_sp = ranked[:8], set(ranked[8:])
-        groups = list(top_sp) + (["Inne gatunki"] if other_sp else [])
+        groups = list(top_sp) + ([other_label] if other_sp else [])
 
         fig, ax = plt.subplots(figsize=(10, 5.2), facecolor=COLORS["card"])
         style_chart_axes(ax, grid_axis="y")
@@ -280,27 +298,27 @@ def build_monthly_view(tab, parent) -> None:
         bottom = np.zeros(len(days))
 
         for idx, grp in enumerate(groups):
-            if grp == "Inne gatunki":
+            if grp == other_label:
                 vals = np.array([sum(daily_map[d].get(s, 0) for s in other_sp) for d in days])
             else:
                 vals = np.array([daily_map[d].get(grp, 0) for d in days])
             ax.bar(x, vals, bottom=bottom, label=grp, color=CHART_PALETTE[idx % len(CHART_PALETTE)], width=0.62)
             bottom += vals
 
-        suffix = f"Miesiąc {ym}" if ym != "(Wszystkie)" else "Wszystkie dni"
-        ax.set_title(f"{suffix}  |  Łącznie {int(bottom.sum())} wizyt", color=COLORS["text"], fontsize=12, fontweight="bold", pad=12)
-        ax.set_xlabel("Data", color=COLORS["text_muted"], labelpad=8)
-        ax.set_ylabel("Liczba wizyt", color=COLORS["text_muted"], labelpad=8)
+        prefix = t("analysis.monthly.month_prefix", ym=ym) if ym != all_label else t("analysis.monthly.all_days")
+        ax.set_title(t("analysis.monthly.chart_title", prefix=prefix, total=int(bottom.sum())), color=COLORS["text"], fontsize=12, fontweight="bold", pad=12)
+        ax.set_xlabel(t("analysis.monthly.xlabel"), color=COLORS["text_muted"], labelpad=8)
+        ax.set_ylabel(t("analysis.daily.ylabel"), color=COLORS["text_muted"], labelpad=8)
         ax.set_xticks(x)
         ax.set_xticklabels([d[5:] for d in days], rotation=30, ha="right")
         ax.legend(facecolor=COLORS["card_alt"], edgecolor=COLORS["border"], labelcolor=COLORS["text"], fontsize=9, loc="upper right")
         fig.tight_layout()
         tab.embed_figure(chart_box, fig)
 
-    _make_option_menu(toolbar, ["(Wszystkie)"] + _unique_models(records), model_var, draw, width=160).pack(side="right")
-    ctk.CTkLabel(toolbar, text="Model:", font=font(11), text_color=COLORS["text_muted"]).pack(side="right", padx=(10, 5))
+    _make_option_menu(toolbar, [all_label] + _unique_models(records), model_var, draw, width=160).pack(side="right")
+    ctk.CTkLabel(toolbar, text=t("analysis.ranking.lbl_model"), font=font(11), text_color=COLORS["text_muted"]).pack(side="right", padx=(10, 5))
     _make_option_menu(toolbar, months, month_var, draw, width=140).pack(side="right")
-    ctk.CTkLabel(toolbar, text="Okres:", font=font(11), text_color=COLORS["text_muted"]).pack(side="right", padx=(0, 5))
+    ctk.CTkLabel(toolbar, text=t("analysis.monthly.lbl_period"), font=font(11), text_color=COLORS["text_muted"]).pack(side="right", padx=(0, 5))
 
     draw()
 
@@ -311,7 +329,7 @@ def build_heatmap_view(tab, parent) -> None:
 
     toolbar = ctk.CTkFrame(card, fg_color="transparent")
     toolbar.pack(fill="x", padx=16, pady=(14, 6))
-    ctk.CTkLabel(toolbar, text="Heatmapa aktywności (godzina i gatunek)", font=font(14, "bold"), text_color=COLORS["text"]).pack(side="left")
+    ctk.CTkLabel(toolbar, text=t("analysis.heatmap.title"), font=font(14, "bold"), text_color=COLORS["text"]).pack(side="left")
 
     chart_box = ctk.CTkFrame(card, fg_color="transparent")
     chart_box.pack(fill="both", expand=True, padx=6, pady=(0, 6))
@@ -319,7 +337,7 @@ def build_heatmap_view(tab, parent) -> None:
     records = load_all_results(tab.results_dir)
     top_species = [r["species_pl"] for r in aggregate_species_ranking(records)[:12]]
     if not top_species:
-        _show_empty_state(chart_box, "Brak danych do heatmapy", "Mapa aktywności godzinowej pojawi się po przeanalizowaniu nagrań.")
+        _show_empty_state(chart_box, t("analysis.heatmap.empty_title"), t("analysis.heatmap.empty_sub"))
         return
 
     hourly = aggregate_hourly(records)
@@ -333,7 +351,7 @@ def build_heatmap_view(tab, parent) -> None:
     ax.set_xticklabels([f"{h:02d}" for h in range(24)], color=COLORS["text_muted"], fontsize=9)
     ax.set_yticks(range(len(top_species)))
     ax.set_yticklabels(top_species, color=COLORS["text"], fontsize=10)
-    ax.set_xlabel("Godzina doby", color=COLORS["text_muted"], labelpad=8)
+    ax.set_xlabel(t("analysis.heatmap.xlabel"), color=COLORS["text_muted"], labelpad=8)
     for spine in ax.spines.values():
         spine.set_color(COLORS["border"])
 
@@ -348,14 +366,15 @@ def build_heatmap_view(tab, parent) -> None:
     cbar.outline.set_edgecolor(COLORS["border"])
     cbar.ax.yaxis.set_tick_params(color=COLORS["text_muted"])
     plt.setp(plt.getp(cbar.ax.axes, "yticklabels"), color=COLORS["text_muted"])
-    cbar.set_label("Liczba wizyt", color=COLORS["text_muted"])
+    cbar.set_label(t("analysis.daily.ylabel"), color=COLORS["text_muted"])
     fig.tight_layout()
     tab.embed_figure(chart_box, fig)
 
 
 def build_clips_view(tab, parent) -> None:
     records = load_all_results(tab.results_dir)
-    species_var = tk.StringVar(value="(Wszystkie)")
+    all_label = t("common.all")
+    species_var = tk.StringVar(value=all_label)
 
     grid = ctk.CTkFrame(parent, fg_color="transparent")
     grid.pack(fill="both", expand=True)
@@ -369,17 +388,17 @@ def build_clips_view(tab, parent) -> None:
 
     top = ctk.CTkFrame(left_card, fg_color="transparent")
     top.pack(fill="x", padx=16, pady=(14, 10))
-    ctk.CTkLabel(top, text="Wycięte klipy", font=font(14, "bold"), text_color=COLORS["text"]).pack(side="left")
+    ctk.CTkLabel(top, text=t("analysis.clips.title"), font=font(14, "bold"), text_color=COLORS["text"]).pack(side="left")
 
     table_wrap = ctk.CTkFrame(left_card, fg_color=COLORS["input"], corner_radius=8)
     table_wrap.pack(fill="both", expand=True, padx=16, pady=(0, 14))
 
     tree = ttk.Treeview(table_wrap, columns=("date", "species", "dur", "max_n"), show="headings", style="App.Treeview")
     for col, title, width, anchor in (
-        ("date", "Data nagrania", 140, "w"),
-        ("species", "Gatunki w klipie", 220, "w"),
-        ("dur", "Czas", 68, "center"),
-        ("max_n", "Max", 52, "center"),
+        ("date", t("analysis.clips.col_date"), 140, "w"),
+        ("species", t("analysis.clips.col_species"), 220, "w"),
+        ("dur", t("analysis.clips.col_dur"), 68, "center"),
+        ("max_n", t("analysis.clips.col_max"), 52, "center"),
     ):
         tree.heading(col, text=title)
         tree.column(col, width=width, anchor=anchor)
@@ -393,7 +412,7 @@ def build_clips_view(tab, parent) -> None:
     right_card = make_card(grid)
     right_card.grid(row=0, column=1, sticky="nsew")
 
-    ctk.CTkLabel(right_card, text="Podgląd klipu", font=font(14, "bold"), text_color=COLORS["text"]).pack(
+    ctk.CTkLabel(right_card, text=t("analysis.clips.preview_title"), font=font(14, "bold"), text_color=COLORS["text"]).pack(
         anchor="w", padx=16, pady=(14, 10)
     )
 
@@ -402,7 +421,7 @@ def build_clips_view(tab, parent) -> None:
     thumb_frame.pack_propagate(False)
 
     lbl_thumb = ctk.CTkLabel(
-        thumb_frame, text="Wybierz klip z listy, aby zobaczyć zdjęcie",
+        thumb_frame, text=t("analysis.clips.thumb_placeholder"),
         font=font(12), text_color=COLORS["text_dim"],
     )
     lbl_thumb.place(relx=0.5, rely=0.5, anchor="center")
@@ -410,7 +429,7 @@ def build_clips_view(tab, parent) -> None:
     info_box = ctk.CTkFrame(right_card, fg_color=COLORS["input"], corner_radius=8)
     info_box.pack(fill="x", padx=16, pady=(0, 14))
     lbl_info = ctk.CTkLabel(
-        info_box, text="Brak wybranego klipu.", font=font(12),
+        info_box, text=t("analysis.clips.no_selection"), font=font(12),
         text_color=COLORS["text_soft"], justify="left", anchor="w", wraplength=320,
     )
     lbl_info.pack(fill="x", padx=12, pady=12)
@@ -436,9 +455,9 @@ def build_clips_view(tab, parent) -> None:
 
     btn_row = ctk.CTkFrame(right_card, fg_color="transparent")
     btn_row.pack(fill="x", padx=16, pady=(0, 16))
-    btn_play = make_primary_button(btn_row, "Odtwórz w odtwarzaczu", play_selected, state="disabled")
+    btn_play = make_primary_button(btn_row, t("analysis.clips.btn_play"), play_selected, state="disabled")
     btn_play.pack(side="left", fill="x", expand=True, padx=(0, 8))
-    btn_reveal = make_secondary_button(btn_row, "Pokaż w folderze", reveal_selected, state="disabled", height=36)
+    btn_reveal = make_secondary_button(btn_row, t("analysis.clips.btn_reveal"), reveal_selected, state="disabled", height=36)
     btn_reveal.pack(side="left")
 
     def populate(_val=None):
@@ -452,7 +471,7 @@ def build_clips_view(tab, parent) -> None:
         for rec in load_all_results(tab.results_dir):
             for clip in rec.get("clips", []):
                 sp_present = clip.get("species_present", [])
-                if sp_filter != "(Wszystkie)" and sp_filter not in sp_present:
+                if sp_filter != all_label and sp_filter not in sp_present:
                     continue
                 meta = dict(clip, _recorded_at=rec.get("recorded_at", ""), _video_name=rec.get("video_name", ""))
                 idx = len(state["rows"])
@@ -461,7 +480,7 @@ def build_clips_view(tab, parent) -> None:
                     "", tk.END, iid=str(idx),
                     values=(
                         meta["_recorded_at"],
-                        ", ".join(sp_present) if sp_present else "Zwierzę",
+                        ", ".join(sp_present) if sp_present else t("common.animal"),
                         f"{clip.get('duration_sec', 0):.1f} s",
                         clip.get("max_animals", 1),
                     ),
@@ -482,12 +501,15 @@ def build_clips_view(tab, parent) -> None:
         btn_play.configure(state="normal" if has_clip else "disabled")
         btn_reveal.configure(state="normal" if (has_clip or has_thumb) else "disabled")
 
-        lbl_info.configure(text=(
-            f"Film źródłowy: {meta.get('_video_name', '-')}\n"
-            f"Data nagrania: {meta.get('_recorded_at', '-')}\n"
-            f"Fragment: {meta.get('start_sec', 0):.1f} s - {meta.get('end_sec', 0):.1f} s ({meta.get('duration_sec', 0):.1f} s)\n"
-            f"Gatunki: {', '.join(meta.get('species_present', []))}\n"
-            f"Max osobników naraz: {meta.get('max_animals', 1)}"
+        lbl_info.configure(text=t(
+            "analysis.clips.info",
+            video=meta.get("_video_name", "-"),
+            date=meta.get("_recorded_at", "-"),
+            start=meta.get("start_sec", 0),
+            end=meta.get("end_sec", 0),
+            dur=meta.get("duration_sec", 0),
+            species=", ".join(meta.get("species_present", [])),
+            max_n=meta.get("max_animals", 1),
         ))
 
         if has_thumb:
@@ -500,10 +522,10 @@ def build_clips_view(tab, parent) -> None:
                 return
             except Exception:
                 pass
-        lbl_thumb.configure(image=None, text="Brak zapisanej miniaturki")
+        lbl_thumb.configure(image=None, text=t("analysis.clips.no_thumb"))
 
-    _make_option_menu(top, ["(Wszystkie)"] + _unique_species(records), species_var, populate, width=190).pack(side="right")
-    ctk.CTkLabel(top, text="Gatunek:", font=font(11), text_color=COLORS["text_muted"]).pack(side="right", padx=(0, 6))
+    _make_option_menu(top, [all_label] + _unique_species(records), species_var, populate, width=190).pack(side="right")
+    ctk.CTkLabel(top, text=t("analysis.daily.lbl_species"), font=font(11), text_color=COLORS["text_muted"]).pack(side="right", padx=(0, 6))
 
     tree.bind("<<TreeviewSelect>>", on_select)
     populate()
@@ -521,7 +543,7 @@ def build_files_view(tab, parent) -> None:
     left_card.grid(row=0, column=0, sticky="nsew", padx=(0, 14))
     left_card.grid_propagate(False)
 
-    ctk.CTkLabel(left_card, text="Pliki wyników JSON", font=font(14, "bold"), text_color=COLORS["text"]).pack(
+    ctk.CTkLabel(left_card, text=t("analysis.files.title"), font=font(14, "bold"), text_color=COLORS["text"]).pack(
         anchor="w", padx=14, pady=(14, 10)
     )
 
@@ -539,7 +561,7 @@ def build_files_view(tab, parent) -> None:
     info = ctk.CTkFrame(right_card, fg_color="transparent")
     info.pack(fill="x", padx=18, pady=(16, 10))
 
-    lbl_video = ctk.CTkLabel(info, text="Wybierz plik z listy po lewej", font=font(15, "bold"), text_color=COLORS["text"], anchor="w")
+    lbl_video = ctk.CTkLabel(info, text=t("analysis.files.select_prompt"), font=font(15, "bold"), text_color=COLORS["text"], anchor="w")
     lbl_video.pack(anchor="w")
     lbl_meta = ctk.CTkLabel(info, text="", font=font(11), text_color=COLORS["text_muted"], anchor="w")
     lbl_meta.pack(anchor="w", pady=(4, 0))
@@ -552,12 +574,12 @@ def build_files_view(tab, parent) -> None:
     cols = ("species_pl", "species_sci", "visits", "max_sim", "presence", "avg_conf")
     tree = ttk.Treeview(table_wrap, columns=cols, show="headings", style="App.Treeview")
     for col, title, width, anchor in (
-        ("species_pl", "Gatunek / Zwierzę", 170, "w"),
-        ("species_sci", "Nazwa łacińska", 150, "w"),
-        ("visits", "Wizyty", 65, "center"),
-        ("max_sim", "Max naraz", 80, "center"),
-        ("presence", "Czas (s)", 80, "center"),
-        ("avg_conf", "Pewność", 85, "center"),
+        ("species_pl", t("analysis.files.col_species"), 170, "w"),
+        ("species_sci", t("analysis.files.col_sci"), 150, "w"),
+        ("visits", t("analysis.files.col_visits"), 65, "center"),
+        ("max_sim", t("analysis.files.col_max_sim"), 80, "center"),
+        ("presence", t("analysis.files.col_presence"), 80, "center"),
+        ("avg_conf", t("analysis.files.col_conf"), 85, "center"),
     ):
         tree.heading(col, text=title)
         tree.column(col, width=width, anchor=anchor)
@@ -581,13 +603,13 @@ def build_files_view(tab, parent) -> None:
         path = os.path.join(tab.results_dir, fname)
         data = load_result_json(path)
         if not data:
-            messagebox.showerror("Błąd", f"Nie można wczytać pliku: {path}")
+            messagebox.showerror(t("common.error"), t("analysis.files.err_load", path=path))
             return
 
         lbl_video.configure(text=data.get("video_name", fname))
-        sp_mod = data.get("species_model") or "brak"
+        sp_mod = data.get("species_model") or t("common.none")
         lbl_meta.configure(
-            text=f"Data: {data.get('recorded_at', '-')}  |  Detektor: {data.get('model_used', '-')}  |  Klasyfikator: {sp_mod}"
+            text=t("analysis.files.meta", date=data.get("recorded_at", "-"), model=data.get("model_used", "-"), classifier=sp_mod)
         )
 
         dur, act = float(data.get("duration_sec", 0.0)), float(data.get("active_sec", 0.0))
@@ -595,10 +617,10 @@ def build_files_view(tab, parent) -> None:
         if dur > 0:
             bg_pct = max(0.0, (dur - act) / dur * 100.0)
             lbl_activity.configure(
-                text=f"Wizyty: {data.get('total_visits', 0)}  |  Aktywność: {act:.1f} s / {dur:.1f} s (tło: {bg_pct:.1f}%)  |  Klipy: {n_clips}"
+                text=t("analysis.files.activity_full", visits=data.get("total_visits", 0), act=act, dur=dur, bg=bg_pct, clips=n_clips)
             )
         else:
-            lbl_activity.configure(text=f"Wizyty: {data.get('total_visits', 0)}  |  Klipy: {n_clips}")
+            lbl_activity.configure(text=t("analysis.files.activity_short", visits=data.get("total_visits", 0), clips=n_clips))
 
         tree.delete(*tree.get_children())
         for s in data.get("species_summary", []):
@@ -616,7 +638,7 @@ def build_files_view(tab, parent) -> None:
 
     files = sorted((f for f in os.listdir(tab.results_dir) if f.endswith(".json")), reverse=True) if os.path.isdir(tab.results_dir) else []
     if not files:
-        ctk.CTkLabel(scroll_list, text="Brak plików JSON w folderze.", font=font(11), text_color=COLORS["text_dim"]).pack(pady=30)
+        ctk.CTkLabel(scroll_list, text=t("analysis.files.empty"), font=font(11), text_color=COLORS["text_dim"]).pack(pady=30)
     else:
         for fname in files:
             btn = ctk.CTkButton(

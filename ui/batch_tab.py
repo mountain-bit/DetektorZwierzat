@@ -14,6 +14,7 @@ from core import (
     load_result_json,
     save_result_json,
 )
+from i18n import i18n, t
 from ui.theme import (
     COLORS,
     font,
@@ -24,11 +25,7 @@ from ui.theme import (
     make_switch,
 )
 
-CLIP_MODES = {
-    "Dokładny MP4 (z dźwiękiem)": "reencode",
-    "Szybki bezstratny (copy)": "copy",
-    "Z ramkami i gatunkiem": "annotated",
-}
+CLIP_MODE_KEYS = ("reencode", "copy", "annotated")
 
 
 class BatchTab(ctk.CTkFrame):
@@ -44,6 +41,10 @@ class BatchTab(ctk.CTkFrame):
         self.processed_files_count = 0
         self.timer_running = False
         self.advanced_visible = False
+        self.last_elapsed_str = "00:00"
+        self.last_avg_str = "--"
+        self.last_eta_str = "--"
+        self.current_clip_mode = "reencode"
 
         self.model_files = self.app.get_available_models()
         self.model_var = tk.StringVar(value=self.model_files[0] if self.model_files else "yolo26n.pt")
@@ -52,14 +53,27 @@ class BatchTab(ctk.CTkFrame):
         self.extract_clips_var = tk.BooleanVar(value=True)
         self.highlight_var = tk.BooleanVar(value=False)
         self.force_reanalyze_var = tk.BooleanVar(value=False)
-        self.clip_mode_var = tk.StringVar(value="Dokładny MP4 (z dźwiękiem)")
+        self.clip_mode_var = tk.StringVar(value=t(f"batch.clip_mode.{self.current_clip_mode}"))
         self.frame_stride_var = tk.StringVar(value="2")
         self.pad_sec_var = tk.StringVar(value="2.0")
         self.det_conf_var = tk.StringVar(value="0.35")
         self.species_conf_var = tk.StringVar(value="0.40")
 
         self.stat_labels = {}
+        self.pill_title_labels = {}
+        self.switch_widgets = []
+        self.adv_field_labels = []
         self._build_ui()
+        i18n.subscribe(self.update_texts)
+
+    def _clip_mode_labels(self):
+        return [t(f"batch.clip_mode.{k}") for k in CLIP_MODE_KEYS]
+
+    def _on_clip_mode_select(self, label: str) -> None:
+        for k in CLIP_MODE_KEYS:
+            if t(f"batch.clip_mode.{k}") == label:
+                self.current_clip_mode = k
+                break
 
     def _build_ui(self) -> None:
         header = ctk.CTkFrame(self, fg_color="transparent")
@@ -67,18 +81,20 @@ class BatchTab(ctk.CTkFrame):
 
         title_col = ctk.CTkFrame(header, fg_color="transparent")
         title_col.pack(side="left", fill="x", expand=True)
-        ctk.CTkLabel(title_col, text="Analiza wsadowa", font=font(20, "bold"), text_color=COLORS["text"]).pack(anchor="w")
-        ctk.CTkLabel(
+        self.lbl_title = ctk.CTkLabel(title_col, text=t("batch.title"), font=font(20, "bold"), text_color=COLORS["text"])
+        self.lbl_title.pack(anchor="w")
+        self.lbl_subtitle = ctk.CTkLabel(
             title_col,
-            text="Dodaj nagrania z karmnika, aby policzyć wizyty, rozpoznać gatunki ptaków i wyciąć klipy bez pustego tła.",
+            text=t("batch.subtitle"),
             font=font(12),
             text_color=COLORS["text_muted"],
-        ).pack(anchor="w", pady=(2, 0))
+        )
+        self.lbl_subtitle.pack(anchor="w", pady=(2, 0))
 
-        self.btn_stop = make_danger_button(header, "Zatrzymaj", self.stop_batch_analysis, width=108, state="disabled")
+        self.btn_stop = make_danger_button(header, t("batch.btn_stop"), self.stop_batch_analysis, width=108, state="disabled")
         self.btn_stop.pack(side="right", padx=(8, 0))
 
-        self.btn_process = make_primary_button(header, "Rozpocznij analizę", self.start_batch_analysis, width=165)
+        self.btn_process = make_primary_button(header, t("batch.btn_start"), self.start_batch_analysis, width=165)
         self.btn_process.pack(side="right")
 
         body = ctk.CTkFrame(self, fg_color="transparent")
@@ -103,20 +119,21 @@ class BatchTab(ctk.CTkFrame):
         top = ctk.CTkFrame(queue_card, fg_color="transparent")
         top.pack(fill="x", padx=16, pady=(14, 10))
 
-        ctk.CTkLabel(top, text="Kolejka nagrań", font=font(14, "bold"), text_color=COLORS["text"]).pack(side="left")
-        self.lbl_queue_count = ctk.CTkLabel(top, text="0 plików", font=font(11), text_color=COLORS["text_muted"])
+        self.lbl_queue_title = ctk.CTkLabel(top, text=t("batch.queue_title"), font=font(14, "bold"), text_color=COLORS["text"])
+        self.lbl_queue_title.pack(side="left")
+        self.lbl_queue_count = ctk.CTkLabel(top, text=t("batch.queue_count_many", n=0), font=font(11), text_color=COLORS["text_muted"])
         self.lbl_queue_count.pack(side="left", padx=(10, 0))
 
-        self.btn_clear = make_secondary_button(top, "Wyczyść", self.clear_list, width=82, height=30, font=font(11))
+        self.btn_clear = make_secondary_button(top, t("batch.btn_clear"), self.clear_list, width=82, height=30, font=font(11))
         self.btn_clear.pack(side="right")
 
         self.btn_add_folder = make_secondary_button(
-            top, "Dodaj folder", self.add_folder_videos, width=104, height=30, font=font(11)
+            top, t("batch.btn_add_folder"), self.add_folder_videos, width=104, height=30, font=font(11)
         )
         self.btn_add_folder.pack(side="right", padx=(0, 6))
 
         self.btn_add = make_primary_button(
-            top, "Dodaj filmy", self.add_videos, width=102, height=30, font=font(11, "bold")
+            top, t("batch.btn_add_videos"), self.add_videos, width=102, height=30, font=font(11, "bold")
         )
         self.btn_add.pack(side="right", padx=(0, 6))
 
@@ -129,9 +146,9 @@ class BatchTab(ctk.CTkFrame):
             show="headings",
             style="App.Treeview",
         )
-        self.queue_tree.heading("name", text="Nazwa pliku")
-        self.queue_tree.heading("folder", text="Folder")
-        self.queue_tree.heading("size", text="Rozmiar")
+        self.queue_tree.heading("name", text=t("batch.col_name"))
+        self.queue_tree.heading("folder", text=t("batch.col_folder"))
+        self.queue_tree.heading("size", text=t("batch.col_size"))
         self.queue_tree.column("name", width=260, anchor="w")
         self.queue_tree.column("folder", width=180, anchor="w")
         self.queue_tree.column("size", width=80, anchor="e")
@@ -149,7 +166,7 @@ class BatchTab(ctk.CTkFrame):
         p_head = ctk.CTkFrame(prog_card, fg_color="transparent")
         p_head.pack(fill="x", padx=16, pady=(12, 6))
         self.status_label = ctk.CTkLabel(
-            p_head, text="Gotowy do analizy. Dodaj pliki wideo, aby rozpocząć.",
+            p_head, text=t("batch.status_ready_empty"),
             font=font(12), text_color=COLORS["text_soft"], anchor="w",
         )
         self.status_label.pack(side="left", fill="x", expand=True)
@@ -166,26 +183,28 @@ class BatchTab(ctk.CTkFrame):
 
         pills = ctk.CTkFrame(prog_card, fg_color="transparent")
         pills.pack(fill="x", padx=12, pady=(0, 10))
-        for key, label, color in (
-            ("animals", "Ze zwierzętami", COLORS["accent"]),
-            ("empty", "Puste tło", COLORS["text_muted"]),
-            ("visits", "Wizyty", COLORS["blue"]),
-            ("clips", "Wycięte klipy", COLORS["purple"]),
+        for key, tkey, color in (
+            ("animals", "batch.pill_animals", COLORS["accent"]),
+            ("empty", "batch.pill_empty", COLORS["text_muted"]),
+            ("visits", "batch.pill_visits", COLORS["blue"]),
+            ("clips", "batch.pill_clips", COLORS["purple"]),
         ):
             pill = ctk.CTkFrame(pills, fg_color=COLORS["input"], corner_radius=8)
             pill.pack(side="left", fill="x", expand=True, padx=4)
-            ctk.CTkLabel(pill, text=label, font=font(10), text_color=COLORS["text_dim"]).pack(anchor="w", padx=10, pady=(6, 0))
+            title_lbl = ctk.CTkLabel(pill, text=t(tkey), font=font(10), text_color=COLORS["text_dim"])
+            title_lbl.pack(anchor="w", padx=10, pady=(6, 0))
+            self.pill_title_labels[key] = (title_lbl, tkey)
             val_lbl = ctk.CTkLabel(pill, text="0", font=font(16, "bold"), text_color=color)
             val_lbl.pack(anchor="w", padx=10, pady=(0, 6))
             self.stat_labels[key] = val_lbl
 
         timing = ctk.CTkFrame(prog_card, fg_color="transparent")
         timing.pack(fill="x", padx=16, pady=(0, 12))
-        self.lbl_elapsed = ctk.CTkLabel(timing, text="Czas: 00:00", font=font(11), text_color=COLORS["text_muted"])
+        self.lbl_elapsed = ctk.CTkLabel(timing, text=t("batch.elapsed", time="00:00"), font=font(11), text_color=COLORS["text_muted"])
         self.lbl_elapsed.pack(side="left")
-        self.lbl_avg_time = ctk.CTkLabel(timing, text="Średnio: --", font=font(11), text_color=COLORS["text_muted"])
+        self.lbl_avg_time = ctk.CTkLabel(timing, text=t("batch.avg", time="--"), font=font(11), text_color=COLORS["text_muted"])
         self.lbl_avg_time.pack(side="left", padx=20)
-        self.lbl_eta = ctk.CTkLabel(timing, text="Koniec: --", font=font(11, "bold"), text_color=COLORS["amber"])
+        self.lbl_eta = ctk.CTkLabel(timing, text=t("batch.eta", time="--"), font=font(11, "bold"), text_color=COLORS["amber"])
         self.lbl_eta.pack(side="right")
 
     def _build_right_column(self, parent) -> None:
@@ -200,12 +219,12 @@ class BatchTab(ctk.CTkFrame):
         cfg_card = make_card(right_scroll)
         cfg_card.pack(fill="x", pady=(0, 14))
 
-        ctk.CTkLabel(cfg_card, text="Konfiguracja", font=font(14, "bold"), text_color=COLORS["text"]).pack(
-            anchor="w", padx=16, pady=(14, 10)
-        )
+        self.lbl_config_title = ctk.CTkLabel(cfg_card, text=t("batch.config_title"), font=font(14, "bold"), text_color=COLORS["text"])
+        self.lbl_config_title.pack(anchor="w", padx=16, pady=(14, 10))
 
         # Detector selector
-        ctk.CTkLabel(cfg_card, text="Model detektora", font=font(11), text_color=COLORS["text_muted"]).pack(anchor="w", padx=16)
+        self.lbl_detector_model = ctk.CTkLabel(cfg_card, text=t("batch.detector_model"), font=font(11), text_color=COLORS["text_muted"])
+        self.lbl_detector_model.pack(anchor="w", padx=16)
         ctk.CTkOptionMenu(
             cfg_card,
             variable=self.model_var,
@@ -221,7 +240,8 @@ class BatchTab(ctk.CTkFrame):
         ).pack(fill="x", padx=16, pady=(4, 12))
 
         # Output folder
-        ctk.CTkLabel(cfg_card, text="Folder wyników i klipów", font=font(11), text_color=COLORS["text_muted"]).pack(anchor="w", padx=16)
+        self.lbl_output_folder = ctk.CTkLabel(cfg_card, text=t("batch.output_folder"), font=font(11), text_color=COLORS["text_muted"])
+        self.lbl_output_folder.pack(anchor="w", padx=16)
         dir_row = ctk.CTkFrame(cfg_card, fg_color=COLORS["input"], corner_radius=8)
         dir_row.pack(fill="x", padx=16, pady=(4, 12))
         self.lbl_output_path = ctk.CTkLabel(
@@ -232,29 +252,33 @@ class BatchTab(ctk.CTkFrame):
 
         dir_btns = ctk.CTkFrame(cfg_card, fg_color="transparent")
         dir_btns.pack(fill="x", padx=16, pady=(0, 12))
-        make_secondary_button(dir_btns, "Zmień folder", self.choose_output_dir, height=30, font=font(11)).pack(side="left", fill="x", expand=True, padx=(0, 6))
-        make_secondary_button(dir_btns, "Otwórz klipy", self.open_clips_folder, height=30, font=font(11)).pack(side="left", fill="x", expand=True)
+        self.btn_change_folder = make_secondary_button(dir_btns, t("batch.btn_change_folder"), self.choose_output_dir, height=30, font=font(11))
+        self.btn_change_folder.pack(side="left", fill="x", expand=True, padx=(0, 6))
+        self.btn_open_clips = make_secondary_button(dir_btns, t("batch.btn_open_clips"), self.open_clips_folder, height=30, font=font(11))
+        self.btn_open_clips.pack(side="left", fill="x", expand=True)
 
         ctk.CTkFrame(cfg_card, height=1, fg_color=COLORS["border"]).pack(fill="x", padx=16, pady=(0, 12))
 
         # Switches
-        for text, var in (
-            ("Rozpoznawaj gatunki ptaków", self.enable_species_var),
-            ("Filtr gatunków Europy (karmnikowe)", self.europe_only_var),
-            ("Wycinaj klipy ze zwierzętami", self.extract_clips_var),
-            ("Sklej skrót filmu (highlight)", self.highlight_var),
-            ("Przelicz pliki ponownie", self.force_reanalyze_var),
+        for tkey, var in (
+            ("batch.sw_species", self.enable_species_var),
+            ("batch.sw_europe", self.europe_only_var),
+            ("batch.sw_clips", self.extract_clips_var),
+            ("batch.sw_highlight", self.highlight_var),
+            ("batch.sw_force", self.force_reanalyze_var),
         ):
-            make_switch(cfg_card, text, var).pack(anchor="w", padx=16, pady=5)
+            sw = make_switch(cfg_card, t(tkey), var)
+            sw.pack(anchor="w", padx=16, pady=5)
+            self.switch_widgets.append((sw, tkey))
 
         # Clip mode
-        ctk.CTkLabel(cfg_card, text="Tryb zapisu klipów", font=font(11), text_color=COLORS["text_muted"]).pack(
-            anchor="w", padx=16, pady=(10, 4)
-        )
-        ctk.CTkOptionMenu(
+        self.lbl_clip_mode = ctk.CTkLabel(cfg_card, text=t("batch.clip_mode_label"), font=font(11), text_color=COLORS["text_muted"])
+        self.lbl_clip_mode.pack(anchor="w", padx=16, pady=(10, 4))
+        self.clip_mode_menu = ctk.CTkOptionMenu(
             cfg_card,
             variable=self.clip_mode_var,
-            values=list(CLIP_MODES.keys()),
+            values=self._clip_mode_labels(),
+            command=self._on_clip_mode_select,
             fg_color=COLORS["input"],
             button_color=COLORS["neutral"],
             button_hover_color=COLORS["neutral_hover"],
@@ -263,12 +287,13 @@ class BatchTab(ctk.CTkFrame):
             text_color=COLORS["text"],
             font=font(12),
             height=34,
-        ).pack(fill="x", padx=16, pady=(0, 10))
+        )
+        self.clip_mode_menu.pack(fill="x", padx=16, pady=(0, 10))
 
         # Collapsible advanced parameters
         self.btn_advanced = ctk.CTkButton(
             cfg_card,
-            text="Pokaż ustawienia zaawansowane",
+            text=t("batch.adv_show"),
             anchor="w",
             height=28,
             fg_color="transparent",
@@ -285,16 +310,18 @@ class BatchTab(ctk.CTkFrame):
         adv_grid.grid_columnconfigure((0, 1), weight=1)
 
         fields = (
-            ("Co N klatka", self.frame_stride_var),
-            ("Margines klipów (s)", self.pad_sec_var),
-            ("Próg detekcji", self.det_conf_var),
-            ("Próg gatunku", self.species_conf_var),
+            ("batch.adv_stride", self.frame_stride_var),
+            ("batch.adv_pad", self.pad_sec_var),
+            ("batch.adv_det_conf", self.det_conf_var),
+            ("batch.adv_species_conf", self.species_conf_var),
         )
-        for i, (lbl, var) in enumerate(fields):
+        for i, (tkey, var) in enumerate(fields):
             r, c = divmod(i, 2)
             cell = ctk.CTkFrame(adv_grid, fg_color="transparent")
             cell.grid(row=r, column=c, sticky="ew", padx=4, pady=4)
-            ctk.CTkLabel(cell, text=lbl, font=font(10), text_color=COLORS["text_muted"]).pack(anchor="w")
+            lbl = ctk.CTkLabel(cell, text=t(tkey), font=font(10), text_color=COLORS["text_muted"])
+            lbl.pack(anchor="w")
+            self.adv_field_labels.append((lbl, tkey))
             ctk.CTkEntry(
                 cell, textvariable=var, height=28, font=font(11),
                 fg_color=COLORS["card"], border_color=COLORS["border"], text_color=COLORS["text"],
@@ -304,49 +331,87 @@ class BatchTab(ctk.CTkFrame):
         rep_card = make_card(right_scroll)
         rep_card.pack(fill="x")
 
-        ctk.CTkLabel(rep_card, text="Raporty i podgląd wyników", font=font(14, "bold"), text_color=COLORS["text"]).pack(
-            anchor="w", padx=16, pady=(14, 4)
-        )
-        ctk.CTkLabel(
+        self.lbl_reports_title = ctk.CTkLabel(rep_card, text=t("batch.reports_title"), font=font(14, "bold"), text_color=COLORS["text"])
+        self.lbl_reports_title.pack(anchor="w", padx=16, pady=(14, 4))
+        self.lbl_reports_desc = ctk.CTkLabel(
             rep_card,
-            text="Eksportuj bieżący folder wyników do pliku CSV lub sprawdź listę pustych nagrań.",
+            text=t("batch.reports_desc"),
             font=font(11),
             text_color=COLORS["text_muted"],
             wraplength=310,
             justify="left",
-        ).pack(anchor="w", padx=16, pady=(0, 12))
+        )
+        self.lbl_reports_desc.pack(anchor="w", padx=16, pady=(0, 12))
 
-        make_primary_button(rep_card, "Eksportuj folder wyników do CSV", self.export_folder_csv, height=34).pack(
-            fill="x", padx=16, pady=(0, 8)
-        )
-        make_secondary_button(rep_card, "Wybierz konkretne pliki JSON do CSV", self.export_picked_jsons_csv, height=32, font=font(11)).pack(
-            fill="x", padx=16, pady=(0, 8)
-        )
+        self.btn_export_folder = make_primary_button(rep_card, t("batch.btn_export_folder_csv"), self.export_folder_csv, height=34)
+        self.btn_export_folder.pack(fill="x", padx=16, pady=(0, 8))
+        self.btn_export_picked = make_secondary_button(rep_card, t("batch.btn_export_picked_csv"), self.export_picked_jsons_csv, height=32, font=font(11))
+        self.btn_export_picked.pack(fill="x", padx=16, pady=(0, 8))
 
         f_row = ctk.CTkFrame(rep_card, fg_color="transparent")
         f_row.pack(fill="x", padx=16, pady=(0, 14))
-        make_secondary_button(
-            f_row, "Filmy ze zwierzętami", lambda: self.show_filtered_dialog("with_animals"), height=32, font=font(11)
-        ).pack(side="left", fill="x", expand=True, padx=(0, 6))
-        make_secondary_button(
-            f_row, "Puste tło", lambda: self.show_filtered_dialog("empty"), height=32, font=font(11)
-        ).pack(side="left", fill="x", expand=True)
+        self.btn_with_animals = make_secondary_button(
+            f_row, t("batch.btn_with_animals"), lambda: self.show_filtered_dialog("with_animals"), height=32, font=font(11)
+        )
+        self.btn_with_animals.pack(side="left", fill="x", expand=True, padx=(0, 6))
+        self.btn_empty_bg = make_secondary_button(
+            f_row, t("batch.btn_empty_bg"), lambda: self.show_filtered_dialog("empty"), height=32, font=font(11)
+        )
+        self.btn_empty_bg.pack(side="left", fill="x", expand=True)
+
+    def update_texts(self) -> None:
+        self.lbl_title.configure(text=t("batch.title"))
+        self.lbl_subtitle.configure(text=t("batch.subtitle"))
+        self.btn_stop.configure(text=t("batch.btn_stop"))
+        self.btn_process.configure(text=t("batch.btn_analyzing") if self.is_analyzing else t("batch.btn_start"))
+        self.lbl_queue_title.configure(text=t("batch.queue_title"))
+        self.btn_clear.configure(text=t("batch.btn_clear"))
+        self.btn_add_folder.configure(text=t("batch.btn_add_folder"))
+        self.btn_add.configure(text=t("batch.btn_add_videos"))
+        self.queue_tree.heading("name", text=t("batch.col_name"))
+        self.queue_tree.heading("folder", text=t("batch.col_folder"))
+        self.queue_tree.heading("size", text=t("batch.col_size"))
+        for title_lbl, tkey in self.pill_title_labels.values():
+            title_lbl.configure(text=t(tkey))
+        self.lbl_elapsed.configure(text=t("batch.elapsed", time=self.last_elapsed_str))
+        self.lbl_avg_time.configure(text=t("batch.avg", time=self.last_avg_str))
+        self.lbl_eta.configure(text=t("batch.eta", time=self.last_eta_str))
+        self.lbl_config_title.configure(text=t("batch.config_title"))
+        self.lbl_detector_model.configure(text=t("batch.detector_model"))
+        self.lbl_output_folder.configure(text=t("batch.output_folder"))
+        self.btn_change_folder.configure(text=t("batch.btn_change_folder"))
+        self.btn_open_clips.configure(text=t("batch.btn_open_clips"))
+        for sw, tkey in self.switch_widgets:
+            sw.configure(text=t(tkey))
+        self.lbl_clip_mode.configure(text=t("batch.clip_mode_label"))
+        self.clip_mode_menu.configure(values=self._clip_mode_labels())
+        self.clip_mode_var.set(t(f"batch.clip_mode.{self.current_clip_mode}"))
+        self.btn_advanced.configure(text=t("batch.adv_hide") if self.advanced_visible else t("batch.adv_show"))
+        for lbl, tkey in self.adv_field_labels:
+            lbl.configure(text=t(tkey))
+        self.lbl_reports_title.configure(text=t("batch.reports_title"))
+        self.lbl_reports_desc.configure(text=t("batch.reports_desc"))
+        self.btn_export_folder.configure(text=t("batch.btn_export_folder_csv"))
+        self.btn_export_picked.configure(text=t("batch.btn_export_picked_csv"))
+        self.btn_with_animals.configure(text=t("batch.btn_with_animals"))
+        self.btn_empty_bg.configure(text=t("batch.btn_empty_bg"))
+        self._refresh_queue_badge()
 
     def _toggle_advanced(self) -> None:
         self.advanced_visible = not self.advanced_visible
         if self.advanced_visible:
             self.advanced_frame.pack(fill="x", padx=16, pady=(0, 12))
-            self.btn_advanced.configure(text="Ukryj ustawienia zaawansowane")
+            self.btn_advanced.configure(text=t("batch.adv_hide"))
         else:
             self.advanced_frame.pack_forget()
-            self.btn_advanced.configure(text="Pokaż ustawienia zaawansowane")
+            self.btn_advanced.configure(text=t("batch.adv_show"))
 
     def add_videos(self) -> None:
         if self.is_analyzing:
             return
         files = filedialog.askopenfilenames(
-            title="Wybierz pliki wideo",
-            filetypes=[("Pliki wideo", "*.mp4 *.avi *.mkv *.mov *.wmv *.flv *.webm"), ("Wszystkie pliki", "*.*")],
+            title=t("batch.dialog_select_videos"),
+            filetypes=[(t("batch.filetype_videos"), "*.mp4 *.avi *.mkv *.mov *.wmv *.flv *.webm"), (t("common.all_files"), "*.*")],
         )
         for path in files or ():
             self._append_file(path)
@@ -355,7 +420,7 @@ class BatchTab(ctk.CTkFrame):
     def add_folder_videos(self) -> None:
         if self.is_analyzing:
             return
-        directory = filedialog.askdirectory(title="Wybierz folder z nagraniami")
+        directory = filedialog.askdirectory(title=t("batch.dialog_select_folder"))
         if not directory:
             return
         added = 0
@@ -365,7 +430,7 @@ class BatchTab(ctk.CTkFrame):
                     if self._append_file(os.path.join(root_dir, fname)):
                         added += 1
         if added == 0:
-            messagebox.showinfo("Informacja", "Nie znaleziono nowych plików wideo w tym folderze.")
+            messagebox.showinfo(t("common.info"), t("batch.info_no_new_videos"))
         self._refresh_queue_badge()
 
     def _append_file(self, path: str) -> bool:
@@ -400,17 +465,22 @@ class BatchTab(ctk.CTkFrame):
 
     def _refresh_queue_badge(self) -> None:
         n = len(self.selected_files)
-        suffix = "plik" if n == 1 else ("pliki" if 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14 else "plików")
-        self.lbl_queue_count.configure(text=f"{n} {suffix}")
+        if n == 1:
+            txt = t("batch.queue_count_1", n=n)
+        elif 2 <= n % 10 <= 4 and not 12 <= n % 100 <= 14:
+            txt = t("batch.queue_count_few", n=n)
+        else:
+            txt = t("batch.queue_count_many", n=n)
+        self.lbl_queue_count.configure(text=txt)
         if not self.is_analyzing:
             self.status_label.configure(
-                text="Gotowy do analizy." if n > 0 else "Gotowy do analizy. Dodaj pliki wideo, aby rozpocząć."
+                text=t("batch.status_ready") if n > 0 else t("batch.status_ready_empty")
             )
 
     def choose_output_dir(self) -> None:
         if self.is_analyzing:
             return
-        directory = filedialog.askdirectory(initialdir=self.output_dir, title="Wybierz folder wyników")
+        directory = filedialog.askdirectory(initialdir=self.output_dir, title=t("batch.dialog_select_output"))
         if directory:
             self.output_dir = directory
             self.lbl_output_path.configure(text=os.path.abspath(self.output_dir))
@@ -422,7 +492,7 @@ class BatchTab(ctk.CTkFrame):
         try:
             os.startfile(target)
         except Exception as exc:
-            messagebox.showinfo("Folder klipów", f"Ścieżka:\n{target}\n({exc})")
+            messagebox.showinfo(t("batch.clips_folder_title"), t("batch.clips_folder_msg", path=target, error=exc))
 
     @staticmethod
     def _parse_float(value: str, default: float, lo: float, hi: float) -> float:
@@ -448,7 +518,7 @@ class BatchTab(ctk.CTkFrame):
             species_conf_threshold=self._parse_float(self.species_conf_var.get(), 0.40, 0.05, 0.95),
             frame_stride=self._parse_int(self.frame_stride_var.get(), 2, 1),
             extract_clips=self.extract_clips_var.get(),
-            clip_mode=CLIP_MODES.get(self.clip_mode_var.get(), "reencode"),
+            clip_mode=self.current_clip_mode,
             pre_pad_sec=pad,
             post_pad_sec=pad,
             create_highlight_reel=self.highlight_var.get(),
@@ -459,7 +529,7 @@ class BatchTab(ctk.CTkFrame):
         if self.is_analyzing:
             return
         if not self.selected_files:
-            messagebox.showwarning("Uwaga", "Najpierw dodaj nagrania do kolejki.")
+            messagebox.showwarning(t("common.warning"), t("batch.warn_add_queue"))
             return
 
         cfg = self._build_pipeline_config()
@@ -487,11 +557,11 @@ class BatchTab(ctk.CTkFrame):
         if self.is_analyzing:
             self.stop_event.set()
             self.btn_stop.configure(state="disabled")
-            self.status_label.configure(text="Zatrzymywanie po bieżącej operacji...")
+            self.status_label.configure(text=t("batch.status_stopping"))
 
     def _set_controls_enabled(self, enabled: bool) -> None:
         state = "normal" if enabled else "disabled"
-        self.btn_process.configure(state=state, text="Rozpocznij analizę" if enabled else "Analizowanie...")
+        self.btn_process.configure(state=state, text=t("batch.btn_start") if enabled else t("batch.btn_analyzing"))
         self.btn_stop.configure(state="disabled" if enabled else "normal")
         self.btn_add.configure(state=state)
         self.btn_add_folder.configure(state=state)
@@ -504,12 +574,13 @@ class BatchTab(ctk.CTkFrame):
         mins, secs = divmod(secs, 60)
         hours, mins = divmod(mins, 60)
         formatted = f"{hours:02d}:{mins:02d}:{secs:02d}" if hours else f"{mins:02d}:{secs:02d}"
-        self.lbl_elapsed.configure(text=f"Czas: {formatted}")
+        self.last_elapsed_str = formatted
+        self.lbl_elapsed.configure(text=t("batch.elapsed", time=formatted))
         self.app.root.after(1000, self._tick_timer)
 
     def _run_worker(self, cfg: PipelineConfig, force_reanalyze: bool) -> None:
         try:
-            self.app.root.after(0, lambda: self.status_label.configure(text="Ładowanie modeli detekcji i gatunków..."))
+            self.app.root.after(0, lambda: self.status_label.configure(text=t("batch.status_loading_models")))
             pipeline = AnimalAnalysisPipeline(cfg)
             os.makedirs(self.output_dir, exist_ok=True)
 
@@ -530,7 +601,7 @@ class BatchTab(ctk.CTkFrame):
                     existing = load_result_json(json_path)
                     if existing and existing.get("schema_version", 1) >= 2 and existing.get("video_mtime") == mtime:
                         self._accumulate(counters, existing)
-                        self._post_progress(counters, (idx + 1) / total, f"Pominięto (już przeanalizowano): {filename}")
+                        self._post_progress(counters, (idx + 1) / total, t("batch.status_skipped", filename=filename))
                         continue
 
                 t0 = datetime.now()
@@ -569,7 +640,7 @@ class BatchTab(ctk.CTkFrame):
             snap = dict(counters)
             self.app.root.after(0, lambda s=snap, c=cancelled: self._finalize(s, c))
         except Exception as exc:
-            self.app.root.after(0, lambda msg=str(exc): messagebox.showerror("Błąd", f"Błąd podczas analizy:\n{msg}"))
+            self.app.root.after(0, lambda msg=str(exc): messagebox.showerror(t("common.error"), t("batch.err_analysis", error=msg)))
             self.app.root.after(0, self._reset_ui)
 
     @staticmethod
@@ -589,8 +660,10 @@ class BatchTab(ctk.CTkFrame):
             if status_text:
                 self.status_label.configure(text=status_text)
             if avg_str and eta_str:
-                self.lbl_avg_time.configure(text=f"Średnio: {avg_str}")
-                self.lbl_eta.configure(text=f"Koniec: {eta_str}")
+                self.last_avg_str = avg_str
+                self.last_eta_str = eta_str
+                self.lbl_avg_time.configure(text=t("batch.avg", time=avg_str))
+                self.lbl_eta.configure(text=t("batch.eta", time=eta_str))
 
         self.app.root.after(0, apply)
 
@@ -599,85 +672,93 @@ class BatchTab(ctk.CTkFrame):
         self.app.analysis_module.results_dir = self.output_dir
         self.app.analysis_module.refresh_current_view()
 
-        summary = (
-            f"Filmy ze zwierzętami: {counters['animals']}\n"
-            f"Filmy bez zwierząt (puste tło): {counters['empty']}\n"
-            f"Łączna liczba wizyt: {counters['visits']}\n"
-            f"Wycięte klipy: {counters['clips']}"
+        summary = t(
+            "batch.summary_body",
+            animals=counters["animals"],
+            empty=counters["empty"],
+            visits=counters["visits"],
+            clips=counters["clips"],
         )
         if cancelled:
-            self.status_label.configure(text="Analiza zatrzymana przez użytkownika.")
-            messagebox.showinfo("Zatrzymano", f"Analiza została przerwana.\n\n{summary}")
+            self.status_label.configure(text=t("batch.status_stopped"))
+            messagebox.showinfo(t("batch.stopped_title"), t("batch.stopped_msg", summary=summary))
         else:
             self.progress.set(1.0)
             self.lbl_pct.configure(text="100%")
-            self.status_label.configure(text="Analiza zakończona. Możesz przejść do zakładki Statystyki i klipy.")
+            self.status_label.configure(text=t("batch.status_done"))
             messagebox.showinfo(
-                "Zakończono",
-                f"Analiza zbiorcza zakończona.\n\n{summary}\n\nFolder wyników:\n{os.path.abspath(self.output_dir)}",
+                t("batch.done_title"),
+                t("batch.done_msg", summary=summary, folder=os.path.abspath(self.output_dir)),
             )
 
     def _reset_ui(self) -> None:
         self.is_analyzing = False
         self.timer_running = False
         self._set_controls_enabled(True)
-        self.lbl_avg_time.configure(text="Średnio: --")
-        self.lbl_eta.configure(text="Koniec: --")
+        self.last_avg_str = "--"
+        self.last_eta_str = "--"
+        self.lbl_avg_time.configure(text=t("batch.avg", time="--"))
+        self.lbl_eta.configure(text=t("batch.eta", time="--"))
 
     def export_folder_csv(self) -> None:
         records = load_all_results(self.output_dir)
         if not records:
-            messagebox.showinfo("Informacja", f"Brak plików wyników JSON w folderze:\n{os.path.abspath(self.output_dir)}")
+            messagebox.showinfo(t("common.info"), t("batch.info_no_json_folder", folder=os.path.abspath(self.output_dir)))
             return
         self._save_records_csv(records)
 
     def export_picked_jsons_csv(self) -> None:
         files = filedialog.askopenfilenames(
             initialdir=self.output_dir if os.path.isdir(self.output_dir) else ".",
-            title="Wybierz pliki JSON do eksportu",
-            filetypes=[("Pliki JSON", "*.json"), ("Wszystkie pliki", "*.*")],
+            title=t("batch.dialog_select_json"),
+            filetypes=[(t("batch.filetype_json"), "*.json"), (t("common.all_files"), "*.*")],
         )
         if not files:
             return
         records = [rec for p in files if (rec := load_result_json(p))]
         if not records:
-            messagebox.showerror("Błąd", "Nie udało się odczytać wybranych plików JSON.")
+            messagebox.showerror(t("common.error"), t("batch.err_read_json"))
             return
         self._save_records_csv(records)
 
     def _save_records_csv(self, records) -> None:
         save_path = filedialog.asksaveasfilename(
-            title="Zapisz raport CSV",
+            title=t("batch.dialog_save_csv"),
             defaultextension=".csv",
-            filetypes=[("Pliki CSV", "*.csv")],
+            filetypes=[(t("batch.filetype_csv"), "*.csv")],
             initialfile=f"raport_zbiorczy_{datetime.now().strftime('%Y%m%d_%H%M%S')}.csv",
         )
         if not save_path:
             return
         try:
             export_records_to_csv(records, save_path)
-            messagebox.showinfo("Sukces", f"Zapisano raport CSV:\n{os.path.basename(save_path)}")
+            messagebox.showinfo(t("common.success"), t("batch.success_csv", filename=os.path.basename(save_path)))
         except Exception as exc:
-            messagebox.showerror("Błąd", f"Błąd podczas generowania CSV: {exc}")
+            messagebox.showerror(t("common.error"), t("batch.err_csv", error=exc))
 
     def show_filtered_dialog(self, mode: str) -> None:
         records = load_all_results(self.output_dir)
         if not records:
-            messagebox.showinfo("Informacja", "Brak przeanalizowanych plików w folderze wyników.")
+            messagebox.showinfo(t("common.info"), t("batch.info_no_analyzed"))
             return
 
         if mode == "empty":
-            title = "Filmy bez zwierząt (puste tło)"
+            title = t("batch.filter_empty_title")
             items = [r["video_name"] for r in records if not r.get("has_animals")]
         else:
-            title = "Filmy ze zwierzętami"
+            title = t("batch.filter_animals_title")
             items = [
-                f"{r['video_name']}  ({r.get('total_visits', 0)} wizyt: {', '.join(s['species_pl'] for s in r.get('species_summary', []))})"
+                t(
+                    "batch.filter_animals_item",
+                    name=r["video_name"],
+                    visits=r.get("total_visits", 0),
+                    species=", ".join(s["species_pl"] for s in r.get("species_summary", [])),
+                )
                 for r in records if r.get("has_animals")
             ]
 
         if not items:
-            messagebox.showinfo("Informacja", f"Brak wyników dla kategorii: {title}")
+            messagebox.showinfo(t("common.info"), t("batch.info_no_category", title=title))
             return
 
         win = ctk.CTkToplevel(self.app.root)
@@ -696,4 +777,4 @@ class BatchTab(ctk.CTkFrame):
                 fill="x", padx=10, pady=4
             )
 
-        make_secondary_button(win, "Zamknij", win.destroy, width=100).pack(pady=(0, 16))
+        make_secondary_button(win, t("common.close"), win.destroy, width=100).pack(pady=(0, 16))

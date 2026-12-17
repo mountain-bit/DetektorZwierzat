@@ -3,27 +3,29 @@ import threading
 from tkinter import messagebox
 
 from core import AnimalAnalysisPipeline, PipelineConfig, save_result_json
+from i18n import t
 
 
 def analyze_current_video(player) -> None:
     if not player.current_video_path:
-        messagebox.showwarning("Uwaga", "Najpierw wybierz i wczytaj plik wideo.")
+        messagebox.showwarning(t("common.warning"), t("single.warn_no_video"))
         return
 
     model_name = player.model_var.get()
     if not model_name:
-        messagebox.showwarning("Uwaga", "Wybierz model detektora.")
+        messagebox.showwarning(t("common.warning"), t("single.warn_no_model"))
         return
 
-    player.btn_analyze.configure(state="disabled", text="Analizowanie...")
-    player.status_label.configure(text=f"Analiza wideo ({os.path.basename(model_name)})...")
+    player.is_analyzing = True
+    player.btn_analyze.configure(state="disabled", text=t("batch.btn_analyzing"))
+    player.status_label.configure(text=t("single.status_running", model=os.path.basename(model_name)))
 
     video_path = player.current_video_path
     out_dir = os.path.join("detect", "analiza")
     root = player.app.root
 
     def on_progress(_pct, msg):
-        root.after(0, lambda m=msg: player.status_label.configure(text=f"Analiza: {m}"))
+        root.after(0, lambda m=msg: player.status_label.configure(text=t("single.status_progress", msg=m)))
 
     def worker():
         try:
@@ -50,7 +52,7 @@ def analyze_current_video(player) -> None:
         except Exception as exc:
             root.after(
                 0,
-                lambda msg=str(exc): messagebox.showerror("Błąd analizy", f"Wystąpił błąd podczas analizy:\n{msg}"),
+                lambda msg=str(exc): messagebox.showerror(t("single.err_title"), t("single.err_msg", error=msg)),
             )
             root.after(0, reset_ui)
 
@@ -63,36 +65,48 @@ def analyze_current_video(player) -> None:
 
         if not summary:
             messagebox.showinfo(
-                "Wynik analizy",
-                f"Nie wykryto zwierząt na nagraniu ({dur:.1f} s pustego tła).\nNie zapisano żadnych klipów.",
+                t("single.result_title"),
+                t("single.no_animals_msg", dur=dur),
             )
-            player.status_label.configure(text="Analiza zakończona - brak zwierząt.")
+            player.status_label.configure(text=t("single.status_no_animals"))
             return
 
         lines = [
-            f"- {s['species_pl']}: {s['visits_count']} wizyt, max {s['max_simultaneous']} naraz, "
-            f"czas {s['presence_sec']:.1f} s ({int(s['avg_confidence'] * 100)}%)"
+            t(
+                "single.summary_line",
+                species=s["species_pl"],
+                visits=s["visits_count"],
+                max_sim=s["max_simultaneous"],
+                presence=s["presence_sec"],
+                conf=int(s["avg_confidence"] * 100),
+            )
             for s in summary
         ]
-        msg = (
-            f"Wykryte zwierzęta ({result.get('total_visits', 0)} wizyt):\n"
-            + "\n".join(lines)
-            + f"\n\nAktywność: {active:.1f} s z {dur:.1f} s (klipy: {len(clips)})."
+        msg = t(
+            "single.summary_msg",
+            visits=result.get("total_visits", 0),
+            lines="\n".join(lines),
+            active=active,
+            dur=dur,
+            clips=len(clips),
         )
 
         first_clip = next((c.get("clip_path") for c in clips if c.get("clip_path")), "")
         if first_clip and os.path.exists(first_clip):
-            msg += f"\n\nZapisano klip:\n{os.path.normpath(first_clip)}\n\nCzy odtworzyć pierwszy wycięty klip?"
-            if messagebox.askyesno("Wynik analizy", msg):
+            msg += t("single.ask_play_clip", path=os.path.normpath(first_clip))
+            if messagebox.askyesno(t("single.result_title"), msg):
                 player.app.open_and_play_video(first_clip)
         else:
-            messagebox.showinfo("Wynik analizy", msg)
+            messagebox.showinfo(t("single.result_title"), msg)
 
-        player.status_label.configure(text=f"Zakończono: {result.get('total_visits', 0)} wizyt, {len(clips)} klipów.")
+        player.status_label.configure(
+            text=t("single.status_done", visits=result.get("total_visits", 0), clips=len(clips))
+        )
 
     def reset_ui():
-        player.btn_analyze.configure(state="normal", text="Analizuj film")
+        player.is_analyzing = False
+        player.btn_analyze.configure(state="normal", text=t("player.btn_analyze"))
         if player.current_video_path:
-            player.status_label.configure(text=f"Wczytano: {os.path.basename(player.current_video_path)}")
+            player.status_label.configure(text=t("single.status_loaded", filename=os.path.basename(player.current_video_path)))
 
     threading.Thread(target=worker, daemon=True).start()

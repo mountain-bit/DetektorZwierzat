@@ -143,8 +143,9 @@ def aggregate_species_ranking(records: List[Dict]) -> List[Dict]:
     return result
 
 
-def aggregate_hourly(records: List[Dict], species_filter: str = "(Wszystkie)") -> Dict[int, Dict[str, int]]:
+def aggregate_hourly(records: List[Dict], species_filter: Optional[str] = None) -> Dict[int, Dict[str, int]]:
     hourly: Dict[int, Dict[str, int]] = {h: defaultdict(int) for h in range(24)}
+    no_filter = not species_filter or species_filter == "(Wszystkie)"
     for rec in records:
         dt = parse_record_datetime(rec)
         if not dt:
@@ -153,24 +154,24 @@ def aggregate_hourly(records: List[Dict], species_filter: str = "(Wszystkie)") -
         if tracks:
             for tr in tracks:
                 sp = tr.get("species_pl", "")
-                if sp and (species_filter == "(Wszystkie)" or sp == species_filter):
+                if sp and (no_filter or sp == species_filter):
                     visit_dt = dt + timedelta(seconds=float(tr.get("first_sec", 0.0)))
                     hourly[visit_dt.hour][sp] += 1
         else:
             for s in rec.get("species_summary", []):
                 sp = s.get("species_pl", "")
-                if sp and (species_filter == "(Wszystkie)" or sp == species_filter):
+                if sp and (no_filter or sp == species_filter):
                     hourly[dt.hour][sp] += int(s.get("visits_count", 0))
     return {h: dict(v) for h, v in hourly.items()}
 
 
-def aggregate_monthly(records: List[Dict], year_month: str) -> Tuple[List[str], Dict[str, Dict[str, int]]]:
+def aggregate_monthly(records: List[Dict], year_month: Optional[str] = None) -> Tuple[List[str], Dict[str, Dict[str, int]]]:
     daily: Dict[str, Dict[str, int]] = defaultdict(lambda: defaultdict(int))
     for rec in records:
         dt = parse_record_datetime(rec)
         if not dt:
             continue
-        if year_month != "(Wszystkie)" and dt.strftime("%Y-%m") != year_month:
+        if year_month and year_month != "(Wszystkie)" and dt.strftime("%Y-%m") != year_month:
             continue
         day_str = dt.strftime("%Y-%m-%d")
         for s in rec.get("species_summary", []):

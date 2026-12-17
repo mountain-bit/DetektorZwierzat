@@ -5,6 +5,7 @@ import customtkinter as ctk
 import matplotlib.pyplot as plt
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 
+from i18n import i18n, t
 from ui.analysis_views import (
     build_clips_view,
     build_daily_view,
@@ -18,12 +19,12 @@ from ui.theme import COLORS, font, make_secondary_button
 
 class AnalysisTab(ctk.CTkFrame):
     VIEWS = (
-        ("ranking", "Ranking", build_ranking_view, True),
-        ("daily", "Dzienna", build_daily_view, True),
-        ("monthly", "Miesięczna", build_monthly_view, True),
-        ("heatmap", "Heatmapa", build_heatmap_view, True),
-        ("clips", "Klipy i zdjęcia", build_clips_view, False),
-        ("files", "Pliki JSON", build_files_view, False),
+        ("ranking", "analysis.view.ranking", build_ranking_view, True),
+        ("daily", "analysis.view.daily", build_daily_view, True),
+        ("monthly", "analysis.view.monthly", build_monthly_view, True),
+        ("heatmap", "analysis.view.heatmap", build_heatmap_view, True),
+        ("clips", "analysis.view.clips", build_clips_view, False),
+        ("files", "analysis.view.files", build_files_view, False),
     )
 
     def __init__(self, parent, app):
@@ -33,13 +34,17 @@ class AnalysisTab(ctk.CTkFrame):
         self.current_view = "ranking"
         self.current_figure = None
 
-        self._label_to_key = {label: key for key, label, _, _ in self.VIEWS}
-        self._key_to_label = {key: label for key, label, _, _ in self.VIEWS}
         self._builders = {key: fn for key, _, fn, _ in self.VIEWS}
         self._chart_views = {key for key, _, _, is_chart in self.VIEWS if is_chart}
+        self._rebuild_view_labels()
 
         self._build_ui()
         self.switch_view("ranking")
+        i18n.subscribe(self.update_texts)
+
+    def _rebuild_view_labels(self) -> None:
+        self._label_to_key = {t(tkey): key for key, tkey, _, _ in self.VIEWS}
+        self._key_to_label = {key: t(tkey) for key, tkey, _, _ in self.VIEWS}
 
     def _build_ui(self) -> None:
         header = ctk.CTkFrame(self, fg_color="transparent")
@@ -47,18 +52,21 @@ class AnalysisTab(ctk.CTkFrame):
 
         left_h = ctk.CTkFrame(header, fg_color="transparent")
         left_h.pack(side="left", fill="x", expand=True)
-        ctk.CTkLabel(left_h, text="Statystyki i klipy", font=font(20, "bold"), text_color=COLORS["text"]).pack(anchor="w")
+        self.lbl_title = ctk.CTkLabel(left_h, text=t("analysis.title"), font=font(20, "bold"), text_color=COLORS["text"])
+        self.lbl_title.pack(anchor="w")
         self.lbl_folder = ctk.CTkLabel(
-            left_h, text=f"Folder wyników: {os.path.abspath(self.results_dir)}",
+            left_h, text=t("analysis.results_folder", path=os.path.abspath(self.results_dir)),
             font=font(11), text_color=COLORS["text_muted"], anchor="w",
         )
         self.lbl_folder.pack(anchor="w", pady=(2, 0))
 
-        self.btn_save_png = make_secondary_button(header, "Zapisz wykres PNG", self.save_current_chart, width=136, height=34)
+        self.btn_save_png = make_secondary_button(header, t("analysis.btn_save_png"), self.save_current_chart, width=136, height=34)
         self.btn_save_png.pack(side="right", padx=(8, 0))
 
-        make_secondary_button(header, "Odśwież", self.refresh_current_view, width=90, height=34).pack(side="right", padx=(8, 0))
-        make_secondary_button(header, "Zmień folder", self.choose_results_dir, width=110, height=34).pack(side="right")
+        self.btn_refresh = make_secondary_button(header, t("analysis.btn_refresh"), self.refresh_current_view, width=90, height=34)
+        self.btn_refresh.pack(side="right", padx=(8, 0))
+        self.btn_change_folder = make_secondary_button(header, t("analysis.btn_change_folder"), self.choose_results_dir, width=110, height=34)
+        self.btn_change_folder.pack(side="right")
 
         # Segmented navigation bar
         seg_wrap = ctk.CTkFrame(self, fg_color="transparent")
@@ -66,7 +74,7 @@ class AnalysisTab(ctk.CTkFrame):
 
         self.segmented = ctk.CTkSegmentedButton(
             seg_wrap,
-            values=[label for _, label, _, _ in self.VIEWS],
+            values=[self._key_to_label[key] for key, _, _, _ in self.VIEWS],
             command=self._on_segment_click,
             fg_color=COLORS["card"],
             selected_color=COLORS["accent"],
@@ -84,6 +92,16 @@ class AnalysisTab(ctk.CTkFrame):
         self.content_frame = ctk.CTkFrame(self, fg_color="transparent")
         self.content_frame.pack(fill="both", expand=True, padx=24, pady=(0, 20))
 
+    def update_texts(self) -> None:
+        self._rebuild_view_labels()
+        self.lbl_title.configure(text=t("analysis.title"))
+        self.btn_save_png.configure(text=t("analysis.btn_save_png"))
+        self.btn_refresh.configure(text=t("analysis.btn_refresh"))
+        self.btn_change_folder.configure(text=t("analysis.btn_change_folder"))
+        self.segmented.configure(values=[self._key_to_label[key] for key, _, _, _ in self.VIEWS])
+        self.segmented.set(self._key_to_label[self.current_view])
+        self.refresh_current_view()
+
     def _on_segment_click(self, label: str) -> None:
         key = self._label_to_key.get(label)
         if key:
@@ -99,13 +117,13 @@ class AnalysisTab(ctk.CTkFrame):
         self._builders[view_key](self, self.content_frame)
 
     def refresh_current_view(self) -> None:
-        self.lbl_folder.configure(text=f"Folder wyników: {os.path.abspath(self.results_dir)}")
+        self.lbl_folder.configure(text=t("analysis.results_folder", path=os.path.abspath(self.results_dir)))
         self.switch_view(self.current_view)
 
     def choose_results_dir(self) -> None:
         directory = filedialog.askdirectory(
             initialdir=self.results_dir if os.path.isdir(self.results_dir) else ".",
-            title="Wybierz folder z wynikami JSON",
+            title=t("analysis.dialog_select_dir"),
         )
         if directory:
             self.results_dir = directory
@@ -138,17 +156,17 @@ class AnalysisTab(ctk.CTkFrame):
 
     def save_current_chart(self) -> None:
         if self.current_figure is None:
-            messagebox.showinfo("Informacja", "Brak wykresu do zapisania.")
+            messagebox.showinfo(t("common.info"), t("analysis.info_no_chart"))
             return
         save_path = filedialog.asksaveasfilename(
-            title="Zapisz wykres jako PNG",
+            title=t("analysis.dialog_save_chart"),
             defaultextension=".png",
-            filetypes=[("Obraz PNG", "*.png"), ("PDF", "*.pdf")],
+            filetypes=[(t("analysis.filetype_png"), "*.png"), (t("analysis.filetype_pdf"), "*.pdf")],
             initialfile=f"wykres_{self.current_view}.png",
         )
         if save_path:
             try:
                 self.current_figure.savefig(save_path, dpi=160, facecolor=self.current_figure.get_facecolor())
-                messagebox.showinfo("Sukces", f"Zapisano wykres:\n{os.path.basename(save_path)}")
+                messagebox.showinfo(t("common.success"), t("analysis.success_save_chart", filename=os.path.basename(save_path)))
             except Exception as exc:
-                messagebox.showerror("Błąd", f"Nie udało się zapisać wykresu: {exc}")
+                messagebox.showerror(t("common.error"), t("analysis.err_save_chart", error=exc))

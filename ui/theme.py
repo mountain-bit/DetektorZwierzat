@@ -57,7 +57,9 @@ def configure_appearance() -> None:
     mpl.rcParams["xtick.color"] = COLORS["text_muted"]
     mpl.rcParams["ytick.color"] = COLORS["text_muted"]
 
-    style = ttk.Style()
+
+def configure_ttk_styles(root) -> None:
+    style = ttk.Style(root)
     style.theme_use("clam")
     style.configure(
         "App.Treeview",

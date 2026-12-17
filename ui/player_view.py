@@ -5,9 +5,11 @@ from datetime import datetime
 from tkinter import filedialog, messagebox
 
 import customtkinter as ctk
+import cv2
 from PIL import Image, ImageTk
 from pyvidplayer2 import Video
 
+from i18n import i18n, t
 from ui.single_analysis import analyze_current_video
 from ui.theme import (
     COLORS,
@@ -29,7 +31,9 @@ class PlayerView(ctk.CTkFrame):
         self.selected_filename = None
         self.video = None
         self.current_video_path = ""
+        self.is_analyzing = False
         self.running = True
+        self._after_id = None
 
         self.search_var = tk.StringVar()
         self.search_var.trace_add("write", lambda *_: self._render_file_list())
@@ -38,19 +42,22 @@ class PlayerView(ctk.CTkFrame):
         self.model_var = tk.StringVar(value=self.model_files[0] if self.model_files else "")
 
         self._build_ui()
+        i18n.subscribe(self.update_texts)
         self._update_loop()
 
     def _build_ui(self) -> None:
         header = ctk.CTkFrame(self, fg_color="transparent")
         header.pack(fill="x", padx=24, pady=(20, 12))
 
-        ctk.CTkLabel(header, text="Odtwarzacz nagrań", font=font(20, "bold"), text_color=COLORS["text"]).pack(anchor="w")
-        ctk.CTkLabel(
+        self.lbl_title = ctk.CTkLabel(header, text=t("player.title"), font=font(20, "bold"), text_color=COLORS["text"])
+        self.lbl_title.pack(anchor="w")
+        self.lbl_subtitle = ctk.CTkLabel(
             header,
-            text="Przeglądaj nagrania z folderu, odtwarzaj wycięte klipy lub uruchom szybką analizę pojedynczego pliku.",
+            text=t("player.subtitle"),
             font=font(12),
             text_color=COLORS["text_muted"],
-        ).pack(anchor="w", pady=(2, 0))
+        )
+        self.lbl_subtitle.pack(anchor="w", pady=(2, 0))
 
         body = ctk.CTkFrame(self, fg_color="transparent")
         body.pack(fill="both", expand=True, padx=24, pady=(0, 20))
@@ -66,10 +73,11 @@ class PlayerView(ctk.CTkFrame):
         left_top = ctk.CTkFrame(left_card, fg_color="transparent")
         left_top.pack(fill="x", padx=14, pady=(14, 10))
 
-        make_primary_button(left_top, "Wybierz folder z filmami", self.browse_directory, height=36).pack(fill="x")
+        self.btn_select_folder = make_primary_button(left_top, t("player.btn_select_folder"), self.browse_directory, height=36)
+        self.btn_select_folder.pack(fill="x")
 
         self.lbl_folder = ctk.CTkLabel(
-            left_top, text="Nie wybrano folderu", font=font(11),
+            left_top, text=t("player.no_folder"), font=font(11),
             text_color=COLORS["text_dim"], anchor="w",
         )
         self.lbl_folder.pack(fill="x", pady=(8, 6))
@@ -77,7 +85,7 @@ class PlayerView(ctk.CTkFrame):
         self.search_entry = ctk.CTkEntry(
             left_top,
             textvariable=self.search_var,
-            placeholder_text="Filtruj nazwę pliku...",
+            placeholder_text=t("player.search_placeholder"),
             fg_color=COLORS["input"],
             border_color=COLORS["border"],
             text_color=COLORS["text"],
@@ -92,7 +100,7 @@ class PlayerView(ctk.CTkFrame):
             scrollbar_button_hover_color=COLORS["neutral_hover"],
         )
         self.file_list_frame.pack(fill="both", expand=True, padx=14, pady=(0, 14))
-        self._render_empty_file_list("Wybierz folder, aby zobaczyć nagrania.")
+        self._render_empty_file_list(t("player.empty_select_folder"))
 
         # Right side: video preview + controls
         right_col = ctk.CTkFrame(body, fg_color="transparent")
@@ -109,7 +117,7 @@ class PlayerView(ctk.CTkFrame):
 
         self.video_canvas = tk.Label(
             self.video_holder,
-            text="Wybierz nagranie z listy po lewej\nlub otwórz wycięty klip w zakładce Statystyki",
+            text=t("player.canvas_placeholder"),
             bg="#0b1015",
             fg=COLORS["text_dim"],
             font=("Segoe UI", 12),
@@ -125,7 +133,7 @@ class PlayerView(ctk.CTkFrame):
         info_row.pack(fill="x", padx=16, pady=(12, 8))
 
         self.status_label = ctk.CTkLabel(
-            info_row, text="Brak wczytanego nagrania", font=font(13, "bold"),
+            info_row, text=t("player.no_video_loaded"), font=font(13, "bold"),
             text_color=COLORS["text"], anchor="w",
         )
         self.status_label.pack(side="left", fill="x", expand=True)
@@ -138,14 +146,14 @@ class PlayerView(ctk.CTkFrame):
         btn_row = ctk.CTkFrame(ctrl_card, fg_color="transparent")
         btn_row.pack(fill="x", padx=16, pady=(0, 14))
 
-        self.btn_play_pause = make_primary_button(btn_row, "Odtwórz", self.toggle_play, width=106, height=34)
+        self.btn_play_pause = make_primary_button(btn_row, t("player.btn_play"), self.toggle_play, width=106, height=34)
         self.btn_play_pause.pack(side="left", padx=(0, 8))
 
-        self.btn_stop = make_danger_button(btn_row, "Stop", self.stop_video, width=86, height=34)
+        self.btn_stop = make_danger_button(btn_row, t("player.btn_stop"), self.stop_video, width=86, height=34)
         self.btn_stop.pack(side="left", padx=(0, 16))
 
         self.btn_analyze = make_secondary_button(
-            btn_row, "Analizuj film", lambda: analyze_current_video(self),
+            btn_row, t("player.btn_analyze"), lambda: analyze_current_video(self),
             fg_color=COLORS["blue"], hover_color=COLORS["blue_hover"],
             font=font(12, "bold"), width=130, height=34,
         )
@@ -167,10 +175,30 @@ class PlayerView(ctk.CTkFrame):
         )
         self.model_menu.pack(side="right", padx=(6, 10))
 
-        ctk.CTkLabel(btn_row, text="Detektor:", font=font(12), text_color=COLORS["text_muted"]).pack(side="right")
+        self.lbl_detector = ctk.CTkLabel(btn_row, text=t("player.lbl_detector"), font=font(12), text_color=COLORS["text_muted"])
+        self.lbl_detector.pack(side="right")
+
+    def update_texts(self) -> None:
+        self.lbl_title.configure(text=t("player.title"))
+        self.lbl_subtitle.configure(text=t("player.subtitle"))
+        self.btn_select_folder.configure(text=t("player.btn_select_folder"))
+        if not self.current_directory:
+            self.lbl_folder.configure(text=t("player.no_folder"))
+            self._render_empty_file_list(t("player.empty_select_folder"))
+        else:
+            self._render_file_list()
+        self.search_entry.configure(placeholder_text=t("player.search_placeholder"))
+        if not self.video:
+            self.video_canvas.configure(text=t("player.canvas_placeholder"))
+        if not self.current_video_path:
+            self.status_label.configure(text=t("player.no_video_loaded"))
+        self.btn_play_pause.configure(text=t("player.btn_pause") if (self.video and not self.video.paused) else t("player.btn_play"))
+        self.btn_stop.configure(text=t("player.btn_stop"))
+        self.btn_analyze.configure(text=t("batch.btn_analyzing") if self.is_analyzing else t("player.btn_analyze"))
+        self.lbl_detector.configure(text=t("player.lbl_detector"))
 
     def browse_directory(self) -> None:
-        directory = filedialog.askdirectory(title="Wybierz folder z nagraniami")
+        directory = filedialog.askdirectory(title=t("player.dialog_select_folder"))
         if not directory:
             return
         self.current_directory = directory
@@ -182,7 +210,7 @@ class PlayerView(ctk.CTkFrame):
             self.selected_filename = None
             self._render_file_list()
         except Exception as exc:
-            messagebox.showerror("Błąd", f"Nie można odczytać folderu: {exc}")
+            messagebox.showerror(t("common.error"), t("player.err_read_folder", error=exc))
 
     def _render_empty_file_list(self, text: str) -> None:
         for w in self.file_list_frame.winfo_children():
@@ -200,7 +228,7 @@ class PlayerView(ctk.CTkFrame):
         filtered = [f for f in self.all_video_names if query in f.lower()]
 
         if not filtered:
-            self._render_empty_file_list("Brak pasujących plików wideo.")
+            self._render_empty_file_list(t("player.empty_no_match"))
             return
 
         for w in self.file_list_frame.winfo_children():
@@ -243,27 +271,49 @@ class PlayerView(ctk.CTkFrame):
 
         self.current_video_path = path
         try:
-            self.video = Video(path)
+            try:
+                self.video = Video(path)
+            except Exception:
+                self.video = Video(path, no_audio=True)
             self.video.pause()
+            self.video.seek(0, relative=False)
             self.status_label.configure(text=os.path.basename(path))
             dt_mod = datetime.fromtimestamp(os.path.getmtime(path)).strftime("%Y-%m-%d  %H:%M:%S")
             size_mb = os.path.getsize(path) / (1024 * 1024)
             self.metadata_label.configure(text=f"{size_mb:.1f} MB  |  {dt_mod}")
-            self.btn_play_pause.configure(text="Odtwórz")
-            self._force_refresh()
+            self.btn_play_pause.configure(text=t("player.btn_play"))
+            self._show_first_frame_preview(path)
         except Exception as exc:
-            messagebox.showerror("Błąd", f"Nie można załadować wideo: {exc}")
+            messagebox.showerror(t("common.error"), t("player.err_load_video", error=exc))
+
+    def _show_first_frame_preview(self, path: str) -> None:
+        cap = cv2.VideoCapture(path)
+        try:
+            if cap.isOpened():
+                ok, frame = cap.read()
+                if ok and frame is not None:
+                    self._render_frame(frame)
+                    return
+        finally:
+            cap.release()
+        self._force_refresh()
 
     def _force_refresh(self) -> None:
         if not self.video:
             return
-        for _ in range(15):
-            self.video.update()
-            self.app.root.update()
-            if self.video.frame_data is not None:
-                self._render_frame(self.video.frame_data)
-                break
-            time.sleep(0.02)
+        was_paused = self.video.paused
+        if was_paused:
+            self.video.resume()
+        try:
+            for _ in range(15):
+                self.video.update()
+                if self.video.frame_data is not None:
+                    self._render_frame(self.video.frame_data)
+                    break
+                time.sleep(0.02)
+        finally:
+            if was_paused and self.video:
+                self.video.pause()
 
     def _render_frame(self, frame) -> None:
         target_w = max(320, self.video_holder.winfo_width() - 8)
@@ -297,25 +347,31 @@ class PlayerView(ctk.CTkFrame):
                 self._render_frame(self.video.frame_data)
             if not self.video.active:
                 self.stop_video()
-        self.app.root.after(16, self._update_loop)
+        self._after_id = self.app.root.after(16, self._update_loop)
 
     def toggle_play(self) -> None:
         if not self.video:
             return
         self.video.toggle_pause()
-        self.btn_play_pause.configure(text="Odtwórz" if self.video.paused else "Pauza")
+        self.btn_play_pause.configure(text=t("player.btn_play") if self.video.paused else t("player.btn_pause"))
 
     def stop_video(self) -> None:
         if not self.video:
             return
-        self.video.pause()
-        self.video.seek(0)
         self.video.restart()
-        self._force_refresh()
-        self.btn_play_pause.configure(text="Odtwórz")
+        self.video.pause()
+        if self.current_video_path:
+            self._show_first_frame_preview(self.current_video_path)
+        self.btn_play_pause.configure(text=t("player.btn_play"))
 
     def shutdown(self) -> None:
         self.running = False
+        if self._after_id is not None:
+            try:
+                self.app.root.after_cancel(self._after_id)
+            except Exception:
+                pass
+            self._after_id = None
         if self.video:
             self.video.close()
             self.video = None
