@@ -25,6 +25,7 @@ Thumbs.db
 *.pt
 *.yaml
 *.json
+!locales/*.json
 *.csv
 runs/
 batch_results/
