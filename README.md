@@ -1,5 +1,13 @@
 # Detektor Zwierząt
 
+![Python](https://img.shields.io/badge/Python-3.10+-3776AB?style=flat&logo=python&logoColor=white)
+![CustomTkinter](https://img.shields.io/badge/CustomTkinter-GUI-2da46e?style=flat)
+![Ultralytics YOLO](https://img.shields.io/badge/Ultralytics-YOLO%20%2F%20ByteTrack-111F68?style=flat)
+![PyTorch](https://img.shields.io/badge/PyTorch-EE4C2C?style=flat&logo=pytorch&logoColor=white)
+![OpenCV](https://img.shields.io/badge/OpenCV-5C3EE8?style=flat&logo=opencv&logoColor=white)
+![FFmpeg](https://img.shields.io/badge/FFmpeg-007808?style=flat&logo=ffmpeg&logoColor=white)
+![Matplotlib](https://img.shields.io/badge/Matplotlib-11557C?style=flat)
+
 Desktop application in Python (CustomTkinter + Ultralytics YOLO) for monitoring bird feeder and wildlife camera footage. It tracks animals across frames, identifies European bird species, extracts clips without empty background, and visualizes visit statistics.
 
 ## Features
